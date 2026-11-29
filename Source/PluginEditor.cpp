@@ -13,8 +13,8 @@
 namespace
 {
 
-constexpr auto lr608Version = "0.99.34";
-constexpr auto lr608ReleaseDate = "16 November 2026";
+constexpr auto lr608Version = "0.99.35";
+constexpr auto lr608ReleaseDate = "29 November 2026";
 constexpr auto lr608ProjectUrl = "https://github.com/Lo-lo78/LR-608";
 constexpr auto lr608ContactEmail = "vmanolo301@gmail.com";
 
@@ -871,9 +871,12 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
           "Existing Slot routing, layers, presets and Alt+T audition are retained. "
           "Ctrl+Shift+A toggles the real REAPER envelope ACTIVE state for the selected automatable parameter, "
           "with NVDA Auto indicators. Slot, Layer and Output are navigation/internal controls. "
-          "TEST37: Ctrl+Alt+K toggles Standard / Keyboard for each engine Sound or FX grid and Global. "
-          "Keyboard uses 36 direct keys per block. Edit Shortcuts is available by Tab after Value or its numeric editor, "
-          "with 43 configurable main-window assignments. Preferences are stored locally, not in kits. "
+          "In 0.99.35: Ctrl+Alt+K toggles Standard / Keyboard for each engine Sound or FX grid and Global. "
+          "Each of the 90 playable engines remembers Sound and FX independently, plus Global (181 preferences). "
+          "Keyboard uses 36 direct keys per block and is announced when entering a Keyboard grid. "
+          "Edit Shortcuts is available by Tab after Value or its numeric editor, without a dedicated shortcut, "
+          "with 43 configurable main-window assignments, including disabling, conflict detection, search by shortcut, reset and dynamic shortcut hints. "
+          "Preferences are stored locally, not in kits. "
           "The Slot grid retains Standard navigation. Help lists default shortcuts.";
     aboutInfo.setTitle("About LR-608");
     aboutInfo.setMultiLine(true, true);

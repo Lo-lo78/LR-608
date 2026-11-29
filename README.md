@@ -1,6 +1,6 @@
-# LR-608 0.99.34 — accessible drum synthesizer (Windows VST3)
+# LR-608 0.99.35 — accessible drum synthesizer (Windows VST3)
 
-**Release:** 16 November 2026  
+**Release:** 29 November 2026  
 **Source:** https://github.com/Lo-lo78/LR-608  
 **Licence:** AGPL-3.0-or-later (see source-file headers).
 
@@ -30,11 +30,11 @@ Each Slot has **Sound** parameters for its current synthesis engine and **FX** p
 
 **Global output stage (introduced in TEST34):** `Alt+G` includes `Output Warmth (%)`, an optional harmonic body enhancement that processes each stereo output pair separately. 0% is identical to the historical output, while 25-35% is a cautious starting point for listening comparisons. This adds low-order harmonics generated from the bass; it is not a low-shelf EQ, and it does not remove the existing output dynamics.
 
-## Keyboard theme and customizable shortcuts (TEST37)
+## What is new in 0.99.35 — Keyboard theme and customizable shortcuts
 
-- Ctrl+Alt+K in the engine parameter grid switches Standard / Keyboard. Sound and FX are remembered independently for every playable engine; Global has its own preference. Settings are shared by Slots using the same engine, not by kit or project. Alt+D remains Standard.
-- Keyboard: 36 direct keys (1–0, Q–P, A–L, Z–M); Up/Down adjusts value, Left/Right changes Step, Page Up/Down adjusts more widely, Home/End sets maximum/minimum, Alt+Up/Down changes block. Unused positions and boundaries are silent. Entering Keyboard announces “Keyboard”.
-- Tab from engine Value or its numeric editor reaches Edit Shortcuts. No dedicated accelerator is reserved. The 43 main-window assignments can be changed, disabled, searched by shortcut (Alt+S), reset, saved or cancelled. Live control hints follow the effective assignment. Direct Keyboard keys, native editing and dialog navigation remain fixed.
+- Ctrl+Alt+K in the engine parameter grid or its Value control switches Standard / Keyboard. Sound and FX are remembered independently for every playable engine; Global has its own preference (181 independent theme preferences in total). Settings are shared by Slots using the same engine, not by kit or project. Alt+D remains Standard.
+- Keyboard: 36 direct keys (1–0, Q–P, A–L, Z–M); Up/Down adjusts value, Left/Right changes Step, Page Up/Down adjusts more widely, Home/End sets maximum/minimum, Alt+Up/Down changes block; Backspace resets the parameter. Unused positions and boundaries are silent. Entering Keyboard announces “Keyboard”.
+- Tab from engine Value or its numeric editor reaches Edit Shortcuts. No dedicated accelerator is reserved. The 43 main-window assignments can be changed, disabled, searched by shortcut (Alt+S), reset, saved or cancelled. Up/Down selects a command; Enter assigns a shortcut; Delete disables it. Conflicts are reported, and live control hints follow the effective assignment. Direct Keyboard keys, native editing and dialog navigation remain fixed.
 - Preferences are stored under `%APPDATA%\Lo-lo78\LR-608` in `keyboard-themes.xml` and `shortcuts.xml`. The table below describes the defaults.
 
 ## Keyboard access
@@ -43,6 +43,7 @@ The interface is designed to work without a mouse:
 
 | Shortcut | Action |
 | --- | --- |
+| `Ctrl+Alt+K` | Toggle Standard / Keyboard in Sound, FX or Global |
 | `Alt+D` | Four-column Slot grid: Slot/Engine/Layer; MIDI Note/Choke; per-Slot Roll; Output |
 | `Alt+L` or `Tab` | Parameter grid |
 | `Ctrl+Shift+A` | Toggle the real active automation envelope for the selected VST3 parameter (Alt+D or Alt+L). NVDA says `Auto` when active; no points are deleted on deactivation. |
@@ -91,7 +92,7 @@ Alt+D is a 4-column vertical grid (Slot/Engine/Layer; MIDI Note/Choke Trigger/Ch
 
 Alt+D now exposes **one focused ComboBox**, exactly as Alt+L does. This is a ten-item virtual parameter list over the four visual columns, not ten separate accessible ComboBoxes. The column selectors remain visible for mouse users but are excluded from accessibility focus and keyboard tab stops. The focus remains on the same Alt+D ComboBox when changing cells, avoiding the repeated NVDA control-role sound. Each selection is the parameter name plus its live value. Enter/Alt+V opens the non-numeric Value control; Enter returns. Plain Escape is no longer consumed by either Alt+D or Alt+L, or by either Value view; REAPER handles its FX window. Dialogs such as Save and Preset Browser still cancel their modal operation on Escape.
 
-## What is new in 0.99.34 (16 November 2026)
+## Previous release: 0.99.34 (16 November 2026)
 
 - Global Output Warmth adds adjustable low-order harmonic body for each of the 32 stereo output pairs.
 - Global Transient Designer adds Attack, Sustain, Speed and Low/Full focus controls.

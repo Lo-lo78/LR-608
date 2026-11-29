@@ -32,7 +32,9 @@ version_match = re.search(r'project\(LR608 VERSION (\d+\.\d+\.\d+)', cmake)
 assert version_match, 'Missing CMake release version'
 version = version_match.group(1)
 assert f'constexpr auto lr608Version = "{version}";' in editor
-assert 'constexpr auto lr608ReleaseDate = "16 November 2026";' in editor
+readme = (root / "README.md").read_text(encoding="utf-8")
+release_date = re.search(r"\*\*Release:\*\* ([^\n]+)", readme).group(1).strip()
+assert f'constexpr auto lr608ReleaseDate = "{release_date}";' in editor
 assert 'LR608SearchTest' in cmake and 'LR608IncrementalSearch' in cmake
 assert 'verify_incremental_search_integration.py' in workflow
 # Validate the actual CI checks and packaging stages, without coupling this

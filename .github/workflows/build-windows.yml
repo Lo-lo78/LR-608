@@ -25,6 +25,10 @@ jobs:
         shell: powershell
         run: python Tests/verify_host_automation_integration.py
 
+      - name: Verify Keyboard theme and customizable shortcuts
+        shell: powershell
+        run: python Tests/verify_keyboard_shortcuts_integration.py
+
       - name: Build and test
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File Tools/build-windows.ps1

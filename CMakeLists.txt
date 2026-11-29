@@ -47,6 +47,10 @@ target_sources(LR608 PRIVATE
     Source/IncrementalParameterSearch.h
     Source/ParameterSearchKey.h
     Source/SlotGridNavigation.h
+    Source/ParameterKeyboardTheme.h
+    Source/EngineThemePreferences.h
+    Source/ShortcutPreferences.h
+    Source/ShortcutEditorPanel.h
     Source/ParameterCatalog.cpp
     Source/ParameterCatalog.h
     Source/PresetManager.cpp
@@ -126,6 +130,15 @@ if(LR608_BUILD_CATALOG_TEST)
     endif()
     enable_testing()
     add_test(NAME LR608IncrementalSearch COMMAND LR608SearchTest)
+
+    add_executable(LR608ParameterKeyboardTest Tests/ParameterKeyboardThemeTests.cpp)
+    target_compile_features(LR608ParameterKeyboardTest PRIVATE cxx_std_20)
+    add_test(NAME LR608ParameterKeyboard COMMAND LR608ParameterKeyboardTest)
+    add_executable(LR608ShortcutSettingsTest Tests/ShortcutSettingsTests.cpp)
+    target_compile_features(LR608ShortcutSettingsTest PRIVATE cxx_std_20)
+    target_compile_definitions(LR608ShortcutSettingsTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(LR608ShortcutSettingsTest PRIVATE juce::juce_gui_basics)
+    add_test(NAME LR608ShortcutSettings COMMAND LR608ShortcutSettingsTest)
 
     add_executable(LR608SlotGridTest Tests/SlotGridNavigationTest.cpp)
     target_compile_features(LR608SlotGridTest PRIVATE cxx_std_20)

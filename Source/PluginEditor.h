@@ -7,6 +7,9 @@
 #include <utility>
 #include "PluginProcessor.h"
 #include "IncrementalParameterSearch.h"
+#include "ParameterKeyboardTheme.h"
+#include "EngineThemePreferences.h"
+#include "ShortcutEditorPanel.h"
 
 
 class LR608AboutTextEditor final : public juce::TextEditor
@@ -30,18 +33,7 @@ private:
     KeyHandler keyHandler;
 };
 
-// TEST36.3: A JUCE ComboBox/Slider can consume a chord before the editor's
-// KeyListener sees it. Like LSampler-24, route Ctrl+Shift+A directly from the
-// focus-owning control. On Windows, isCommandDown() IS isCtrlDown(), so do not
-// require !isCommandDown() alongside isCtrlDown().
-inline bool lr608IsEnvelopeShortcut(const juce::KeyPress& key)
-{
-    const auto mods = key.getModifiers();
-    return mods.isCtrlDown() && mods.isShiftDown() && !mods.isAltDown()
-        && (juce::CharacterFunctions::toLowerCase(juce::juce_wchar(key.getKeyCode())) == 'a'
-            || juce::CharacterFunctions::toLowerCase(key.getTextCharacter()) == 'a');
-}
-
+// Focus-owning controls forward configurable commands before JUCE consumes them.
 class LR608ParameterComboBox final : public juce::ComboBox
 {
 public:
@@ -49,7 +41,7 @@ public:
     void setShortcutHandler(Shortcut fn) { shortcut = std::move(fn); }
     bool keyPressed(const juce::KeyPress& key) override
     {
-        if (lr608IsEnvelopeShortcut(key) && shortcut && shortcut(key, this)) return true;
+        if (shortcut && shortcut(key, this)) return true;
         return juce::ComboBox::keyPressed(key);
     }
 private:
@@ -63,7 +55,7 @@ public:
     void setShortcutHandler(Shortcut fn) { shortcut = std::move(fn); }
     bool keyPressed(const juce::KeyPress& key) override
     {
-        if (lr608IsEnvelopeShortcut(key) && shortcut && shortcut(key, this)) return true;
+        if (shortcut && shortcut(key, this)) return true;
         return juce::Slider::keyPressed(key);
     }
 private:
@@ -78,7 +70,7 @@ public:
     void setShortcutHandler(Shortcut fn) { shortcut = std::move(fn); }
     bool keyPressed(const juce::KeyPress& key) override
     {
-        if (lr608IsEnvelopeShortcut(key) && shortcut && shortcut(key, this)) return true;
+        if (shortcut && shortcut(key, this)) return true;
         return juce::TextButton::keyPressed(key);
     }
 private:
@@ -125,6 +117,17 @@ private:
     LR608ValueButton slotValue { "Value" }; // non-numeric value focus for Alt+D
     LR608ParameterComboBox parameterSelector;
     LR608ValueSlider parameterValue;
+    juce::TextButton editShortcuts { "Edit Shortcuts" };
+    lr608::shortcuts::Settings shortcutSettings = lr608::shortcuts::Settings::load();
+    lr608::shortcuts::EditorPanel shortcutEditor;
+    juce::String activeThemeKey;
+    bool keyboardTheme = false, themeKeyDown = false;
+    juce::String themeKey() const;
+    void refreshTheme();
+    void toggleKeyboardTheme();
+    void refreshShortcutHints();
+    void openShortcutEditor();
+    void closeShortcutEditor();
     juce::TextButton reset { "Reset parameter" };
     juce::TextButton initialize { "Initialize" };
     juce::TextButton clearSlots { "Clear All Slots" };

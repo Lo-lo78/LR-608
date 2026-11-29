@@ -54,13 +54,11 @@ assert 'triggerSlot(auditionSlot,115,slotMidiNotes[auditionSlot]' in processor
 assert 'auto triggerSlot = [&]' in processor
 assert 'triggerSlot(slot, hit.velocity, hit.note, hitGeneration)' in processor
 assert 'processor.requestSlotAudition(selectedSlot);' in editor
-alt_t = editor.split("if (alt && character == 't')", 1)[1].split("if (alt &&", 1)[0]
+alt_t = editor.split('if (is("audition"))', 1)[1].split('if (is("moreRows"))', 1)[0]
 assert 'requestSlotAudition(selectedSlot)' in alt_t and 'announce' not in alt_t
 assert 'parameterSearch.reset();' in editor
 assert 'updateParameterList()' in editor
-for short in ('alt&&ctrl&&key.getModifiers().isShiftDown()&&code==juce::KeyPress::deleteKey',
-              'alt&&!ctrl&&key.getModifiers().isShiftDown()&&code==juce::KeyPress::deleteKey',
-              'alt&&!ctrl&&!key.getModifiers().isShiftDown()&&code==juce::KeyPress::deleteKey'):
+for short in ('if(is("clear")&&!globalOpen)', 'if(is("deleteNote")&&!globalOpen)', 'if(is("deleteLayer")&&!globalOpen)'):
     assert short in editor, f'MIDI layer shortcut removed: {short}'
 articles = re.findall(r'<article id="([a-z]+)"[^>]*>(.*?)</article>', help_html, flags=re.S)
 assert len(articles) == 8
@@ -84,6 +82,6 @@ assert 'LR608ValueButton slotValue' in header
 assert 'class LR608ValueButton final : public juce::TextButton' in header
 assert 'slotValue.setWantsKeyboardFocus(true)' in editor
 assert 'if(code==juce::KeyPress::returnKey){focusSlotValueAndAnnounce();return true;}' in editor
-assert 'if(slotBarSource||source==&slotValue){announce("Alt+D Value has no numeric editor");return true;}' in editor
+assert 'if(slotBarSource||source==&slotValue){announce("Slot Value has no numeric editor");return true;}' in editor
 assert 'LR608SlotGridNavigation' in cmake
 print('PASS TEST35.5: two grids, Alt+D non-numeric Value, roll direction and incremental search')

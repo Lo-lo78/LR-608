@@ -30,6 +30,13 @@ Each Slot has **Sound** parameters for its current synthesis engine and **FX** p
 
 **Global output stage (introduced in TEST34):** `Alt+G` includes `Output Warmth (%)`, an optional harmonic body enhancement that processes each stereo output pair separately. 0% is identical to the historical output, while 25-35% is a cautious starting point for listening comparisons. This adds low-order harmonics generated from the bass; it is not a low-shelf EQ, and it does not remove the existing output dynamics.
 
+## Keyboard theme and customizable shortcuts (TEST37)
+
+- Ctrl+Alt+K in the engine parameter grid switches Standard / Keyboard. Sound and FX are remembered independently for every playable engine; Global has its own preference. Settings are shared by Slots using the same engine, not by kit or project. Alt+D remains Standard.
+- Keyboard: 36 direct keys (1–0, Q–P, A–L, Z–M); Up/Down adjusts value, Left/Right changes Step, Page Up/Down adjusts more widely, Home/End sets maximum/minimum, Alt+Up/Down changes block. Unused positions and boundaries are silent. Entering Keyboard announces “Keyboard”.
+- Tab from engine Value or its numeric editor reaches Edit Shortcuts. No dedicated accelerator is reserved. The 43 main-window assignments can be changed, disabled, searched by shortcut (Alt+S), reset, saved or cancelled. Live control hints follow the effective assignment. Direct Keyboard keys, native editing and dialog navigation remain fixed.
+- Preferences are stored under `%APPDATA%\Lo-lo78\LR-608` in `keyboard-themes.xml` and `shortcuts.xml`. The table below describes the defaults.
+
 ## Keyboard access
 
 The interface is designed to work without a mouse:
@@ -39,7 +46,7 @@ The interface is designed to work without a mouse:
 | `Alt+D` | Four-column Slot grid: Slot/Engine/Layer; MIDI Note/Choke; per-Slot Roll; Output |
 | `Alt+L` or `Tab` | Parameter grid |
 | `Ctrl+Shift+A` | Toggle the real active automation envelope for the selected VST3 parameter (Alt+D or Alt+L). NVDA says `Auto` when active; no points are deleted on deactivation. |
-| Letters/digits in either grid | Incremental search by parameter name or word beginning (Alt+D and Alt+L, including Sound/FX/Global; 1-second prefix) |
+| Letters/digits in either Standard grid | Incremental search by parameter name or word beginning (Alt+D and Alt+L, including Sound/FX/Global; 1-second prefix) |
 | `Shift`+letters/digits in Grid | Search backwards; Shift+1 searches digit 1 rather than the symbol |
 | `Alt+F` | Toggle Sound/FX pages |
 | `Alt+V` / `Enter` | Value mode; Enter returns from Value to the grid |

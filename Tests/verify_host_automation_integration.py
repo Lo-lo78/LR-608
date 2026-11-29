@@ -15,17 +15,18 @@ assert 'getEnvelope(fx.track, fx.index, fx.parameter, false)' in processor
 for term in ('case 1: id = lr608::slotEngineId', 'case 3: id = lr608::slotNoteId', 'case 4: id = lr608::slotChokeTriggerId', 'case 5: id = lr608::slotChokeTargetId', 'case 6: id = lr608::slotRollDivisionId', 'case 7: id = lr608::slotRollShuffleId', 'case 8: id = lr608::slotRollReductionId'):
     assert term in editor,term
 assert 'default: return nullptr;' in editor
-# TEST36.3: On Windows JUCE's isCommandDown() is also true for Ctrl.
-# The previously guarded combination Ctrl && !Command could NEVER match.
-shortcut = editor_header.split('inline bool lr608IsEnvelopeShortcut', 1)[1].split('class LR608ParameterComboBox', 1)[0]
-assert 'mods.isCtrlDown() && mods.isShiftDown() && !mods.isAltDown()' in shortcut
-assert 'isCommandDown()' not in shortcut
-assert 'if (lr608IsEnvelopeShortcut(key))' in editor
+# TEST37: configurable dispatch must preserve the Windows envelope default and
+# focus-owning control forwarding. Never test !isCommandDown alongside Ctrl.
+shortcuts = (root/'Source/ShortcutPreferences.h').read_text(encoding='utf-8')
+assert "Definition {\"automation\", \"Toggle parameter automation\", {'A', ctrl | shift}}" in shortcuts
+assert 'if (is("automation"))' in editor
+assert 'shortcutSettings.matches(id, chord)' in editor
+assert 'if (shortcut && shortcut(key, this)) return true;' in editor_header
+assert 'lr608IsEnvelopeShortcut' not in editor and 'lr608IsEnvelopeShortcut' not in editor_header
 for control in ('slotGridSelector', 'parameterSelector', 'slotValue', 'parameterValue'):
     assert f'{control}.setShortcutHandler(' in editor, control
 for control_type in ('LR608ParameterComboBox', 'LR608ValueSlider', 'LR608ValueButton'):
     assert f'class {control_type} final' in editor_header
-    assert 'if (lr608IsEnvelopeShortcut(key) && shortcut && shortcut(key, this)) return true;' in editor_header
 assert 'LR608ParameterComboBox slotGridSelector' in editor_header
 assert 'LR608ParameterComboBox parameterSelector' in editor_header
 assert 'LR608ValueButton slotValue' in editor_header

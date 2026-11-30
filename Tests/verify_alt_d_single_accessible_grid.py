@@ -22,3 +22,11 @@ assert 'slotUiNavigate(selectedSlotColumn,rowDelta,columnDelta)' in editor
 assert 'LR608ValueButton slotValue' in header
 assert 'class LR608ValueButton final : public juce::TextButton' in header
 print('PASS TEST35.6: Alt+D single accessible ComboBox; ESC host handling; Alt+L unchanged')
+
+# TEST40: the shortcut is accessibility metadata, not a delayed speech event.
+focus = editor.split('void LR608AudioProcessorEditor::globalFocusChanged(', 1)[1].split('juce::Component& LR608AudioProcessorEditor::mainFocusFallback()', 1)[0]
+hints = editor.split('void LR608AudioProcessorEditor::refreshShortcutHints()', 1)[1].split('void LR608AudioProcessorEditor::openShortcutEditor()', 1)[0]
+assert 'slotGridSelector.setDescription(hint("slotGrid"))' in hints
+assert 'announce(hint)' not in focus and 'callAfterDelay' not in focus
+assert 'if (newArea == 2) announceGridEntry();' in focus
+print('PASS TEST40: native Slot grid focus announcement with dynamic shortcut description')

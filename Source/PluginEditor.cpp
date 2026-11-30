@@ -1229,16 +1229,9 @@ void LR608AudioProcessorEditor::globalFocusChanged(juce::Component* focused)
     accessibilityFocusArea = newArea;
     ++focusAnnouncementSerial;
     if (newArea == 2) announceGridEntry();
-    else if (newArea == 1)
-    {
-        const auto serial = focusAnnouncementSerial;
-        juce::Timer::callAfterDelay(70, [safe=juce::Component::SafePointer(this),serial]
-        {
-            if (safe == nullptr || serial != safe->focusAnnouncementSerial || !safe->slotGridSelector.hasKeyboardFocus(true)) return;
-            const auto hint = safe->shortcutSettings.hint("slotGrid");
-            if (hint.isNotEmpty()) safe->announce(hint);
-        });
-    }
+    // Slot grid: let the native ComboBox report its name, role, value,
+    // state and shortcut description in a single focus announcement.
+    // A delayed announcement of the shortcut alone interrupts NVDA.
 }
 juce::Component& LR608AudioProcessorEditor::mainFocusFallback()
 {
@@ -2690,6 +2683,7 @@ void LR608AudioProcessorEditor::refreshShortcutHints()
             text+=(text.isEmpty()?juce::String():juce::String(", "))+"MIDI: "+lr608::shortcuts::midiName(shortcutSettings.getMidi(row));
         return text;
     };
+    slotGridSelector.setDescription(hint("slotGrid"));
     reset.setDescription(hint("reset"));
     initialize.setDescription(hint("initialize"));
     clearSlots.setDescription(hint("clear"));

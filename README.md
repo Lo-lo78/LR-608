@@ -1,6 +1,6 @@
-# LR-608 0.99.35 — accessible drum synthesizer (Windows VST3)
+# LR-608 0.99.36 — accessible drum synthesizer (Windows VST3)
 
-**Release:** 29 November 2026  
+**Release:** 30 November 2026  
 **Source:** https://github.com/Lo-lo78/LR-608  
 **Licence:** AGPL-3.0-or-later (see source-file headers).
 
@@ -30,12 +30,14 @@ Each Slot has **Sound** parameters for its current synthesis engine and **FX** p
 
 **Global output stage (introduced in TEST34):** `Alt+G` includes `Output Warmth (%)`, an optional harmonic body enhancement that processes each stereo output pair separately. 0% is identical to the historical output, while 25-35% is a cautious starting point for listening comparisons. This adds low-order harmonics generated from the bass; it is not a low-shelf EQ, and it does not remove the existing output dynamics.
 
-## What is new in 0.99.35 — Keyboard theme and customizable shortcuts
+## What is new in 0.99.36 — Keyboard theme and customizable shortcuts
 
 - Ctrl+Alt+K in the engine parameter grid or its Value control switches Standard / Keyboard. Sound and FX are remembered independently for every playable engine; Global has its own preference (181 independent theme preferences in total). Settings are shared by Slots using the same engine, not by kit or project. Alt+D remains Standard.
 - Keyboard: 36 direct keys (1–0, Q–P, A–L, Z–M); Up/Down adjusts value, Left/Right changes Step, Page Up/Down adjusts more widely, Home/End sets maximum/minimum, Alt+Up/Down changes block; Backspace resets the parameter. Unused positions and boundaries are silent. Entering Keyboard announces “Keyboard”.
-- TEST38: the main Tab cycle is Slot grid, engine parameter grid, Value, Edit Shortcuts. Reset and other action buttons are hidden while their commands remain active. Keyboard is announced on entering an active grid; repeating a direct key reads the current parameter/value. The single Edit Shortcuts list has 44 independent keyboard/MIDI assignments; its own shortcut is initially unassigned. Enter learns keyboard or MIDI; Shift+Enter learns MIDI only; Delete clears keyboard; Shift+Delete clears MIDI; Alt+S searches either. MIDI Mode, Consume MIDI, conflict detection, individual keyboard reset, global reset, OK and Cancel are available. Commands are active with the editor open, outside other dialogs. Direct Keyboard keys, native editing and dialog navigation remain fixed.
+- The main Tab cycle is Slot grid, engine parameter grid, Value, Edit Shortcuts. Reset and other action buttons are hidden while their commands remain active. Keyboard is announced on entering an active grid; repeating a direct key reads the current parameter/value. The single Edit Shortcuts list has 44 independent keyboard/MIDI assignments; its own shortcut is initially unassigned. Enter learns keyboard or MIDI; Shift+Enter learns MIDI only; Delete clears keyboard; Shift+Delete clears MIDI; Alt+S searches either. MIDI Mode, Consume MIDI, conflict detection, individual keyboard reset, global reset, OK and Cancel are available. Commands are active with the editor open, outside other dialogs. Direct Keyboard keys, native editing and dialog navigation remain fixed.
 - Preferences are stored under `%APPDATA%\Lo-lo78\LR-608` in `keyboard-themes.xml` and `shortcuts.xml`. The table below describes the defaults.
+
+- The Slot grid exposes the current shortcut in its accessible description rather than a separate delayed announcement. Reassigned or disabled shortcuts update the hint.
 
 ## Keyboard access
 

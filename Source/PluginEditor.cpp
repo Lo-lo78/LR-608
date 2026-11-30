@@ -13,8 +13,8 @@
 namespace
 {
 
-constexpr auto lr608Version = "0.99.35";
-constexpr auto lr608ReleaseDate = "29 November 2026";
+constexpr auto lr608Version = "0.99.36";
+constexpr auto lr608ReleaseDate = "30 November 2026";
 constexpr auto lr608ProjectUrl = "https://github.com/Lo-lo78/LR-608";
 constexpr auto lr608ContactEmail = "vmanolo301@gmail.com";
 
@@ -873,15 +873,15 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
           "Existing Slot routing, layers, presets and Alt+T audition are retained. "
           "Ctrl+Shift+A toggles the real REAPER envelope ACTIVE state for the selected automatable parameter, "
           "with NVDA Auto indicators. Slot, Layer and Output are navigation/internal controls. "
-          "In 0.99.35: Ctrl+Alt+K toggles Standard / Keyboard for each engine Sound or FX grid and Global. "
+          "In 0.99.36: Ctrl+Alt+K toggles Standard / Keyboard for each engine Sound or FX grid and Global. "
           "Each of the 90 playable engines remembers Sound and FX independently, plus Global (181 preferences). "
           "Keyboard uses 36 direct keys per block and is announced when entering a Keyboard grid. "
-          "TEST38: Edit Shortcuts is available by Tab after Value or its numeric editor, with an optional shortcut initially unassigned. "
+          "Edit Shortcuts is available by Tab after Value or its numeric editor, with an optional shortcut initially unassigned. "
           "The single accessible list offers 44 independent Keyboard and MIDI assignments, including disabling, conflict detection, search and reset. "
           "Keyboard is spoken on entering the parameter grid; pressing its direct key again reads the current value. "
           "Reset and other action buttons are hidden, but their shortcut commands remain available. "
           "Preferences are stored locally, not in kits. "
-          "The Slot grid retains Standard navigation. Help lists default shortcuts.";
+          "The Slot grid retains Standard navigation. Its accessible description follows the current shortcut without a delayed announcement. Help lists default shortcuts.";
     aboutInfo.setTitle("About LR-608");
     aboutInfo.setMultiLine(true, true);
     aboutInfo.setReturnKeyStartsNewLine(false);

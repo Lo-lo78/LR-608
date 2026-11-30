@@ -57,4 +57,8 @@ for lang, body in re.findall(r'<article id="([a-z]+)"[^>]*>(.*?)</article>', man
     assert 'Ctrl+Alt+K' in body and 'Edit Shortcuts' in body and '44' in body, lang
 assert 'LR608ShortcutSettingsTest' in (root/'CMakeLists.txt').read_text(encoding='utf-8')
 assert 'verify_keyboard_shortcuts_integration.py' in (root/'.github/workflows/build-windows.yml').read_text(encoding='utf-8')
+# PresetAudit must use the active bus layout for every render buffer.
+audit = (root/'Tests/PresetAudit.cpp').read_text(encoding='utf-8')
+assert audit.count('juce::AudioBuffer<float>') == 7
+assert len(re.findall(r'juce::AudioBuffer<float>\s*\w+\s*\(\s*\w+(?:->|\.)getTotalNumOutputChannels\(\)\s*,', audit)) == 7
 print('PASS TEST38: 44 shortcut IDs routed, independent MIDI, focus announcements, hidden actions, one accessible list and eight manuals')

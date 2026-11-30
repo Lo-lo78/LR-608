@@ -394,6 +394,7 @@ void LR608AudioProcessor::requestSlotAudition(int slot) noexcept
 void LR608AudioProcessor::prepareToPlay (double sampleRate, int)
 {
     currentSampleRate = sampleRate;
+    midiCommandRouter.resetAudioState();
     timingEngine.reset();
     for(auto& engine:*slotTimingEngines)engine.reset();
     for(auto& voice:*voicePool)voice.prepare(sampleRate);
@@ -1096,6 +1097,8 @@ void LR608AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             while(iterator!=incomingMidi.cend()&&(*iterator).samplePosition==sample)
             {
                 const auto message=(*iterator).getMessage();const auto*bytes=message.getRawData();
+                if(midiCommandRouter.process(lr608::midiCommands::decode(bytes,message.getRawDataSize())))
+                { ++iterator; continue; }
                 bool consumed=false;
                 if(message.getRawDataSize()>=3)
                 {

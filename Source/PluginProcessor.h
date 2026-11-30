@@ -27,6 +27,7 @@
 #include <vector>
 #include "OutputStage.h"
 #include "SlotDelay.h"
+#include "ShortcutPreferences.h"
 
 class LR608ReaperHostExtension;
 
@@ -61,6 +62,7 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
 
+    lr608::shortcuts::MidiRouter midiCommandRouter;
     juce::AudioProcessorValueTreeState parameters;
     lr608::PresetManager presetManager;
     lr608::KickEngineBanks kickEngineBanks;

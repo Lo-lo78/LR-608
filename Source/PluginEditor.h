@@ -81,7 +81,8 @@ class LR608AudioProcessorEditor final : public juce::AudioProcessorEditor,
                                          private juce::KeyListener,
                                          private juce::ListBoxModel,
                                          private juce::AsyncUpdater,
-                                         private juce::Timer
+                                         private juce::Timer,
+                                         private juce::FocusChangeListener
 {
 public:
     explicit LR608AudioProcessorEditor (LR608AudioProcessor&);
@@ -89,7 +90,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void focusGained (FocusChangeType) override;
-    void focusOfChildComponentChanged (FocusChangeType) override;
+    void globalFocusChanged (juce::Component*) override;
     void visibilityChanged() override;
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
@@ -197,6 +198,10 @@ private:
     bool presetBrowserReturnFxPage = false;
     bool presetBrowserReturnWasInGrid = false;
     int accessibilityFocusArea = 0;
+    unsigned focusAnnouncementSerial = 0;
+    void announceGridEntry();
+    juce::Component& mainFocusFallback();
+    juce::Component::SafePointer<juce::Component> presetSaveReturnFocus, shortcutReturnFocus;
     int presetDeleteRow=0;
     int stepWidthIndex = 0;
     int selectedSlot = 0;
@@ -327,6 +332,11 @@ private:
     void selectedRowsChanged(int) override;
     void returnKeyPressed(int) override;
     bool keyPressed (const juce::KeyPress&, juce::Component*) override;
+    bool dispatchShortcutKey(const juce::KeyPress&, juce::Component*, const char* forcedID);
+    unsigned midiShortcutScope() const;
+    void syncMidiShortcutMode(bool force=false);
+    void drainMidiShortcuts();
+    void dispatchMidiShortcut(int row);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LR608AudioProcessorEditor)
 };

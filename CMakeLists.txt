@@ -49,6 +49,7 @@ target_sources(LR608 PRIVATE
     Source/SlotGridNavigation.h
     Source/ParameterKeyboardTheme.h
     Source/EngineThemePreferences.h
+    Source/MidiCommandRouter.h
     Source/ShortcutPreferences.h
     Source/ShortcutEditorPanel.h
     Source/ParameterCatalog.cpp
@@ -139,6 +140,10 @@ if(LR608_BUILD_CATALOG_TEST)
     target_compile_definitions(LR608ShortcutSettingsTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
     target_link_libraries(LR608ShortcutSettingsTest PRIVATE juce::juce_gui_basics)
     add_test(NAME LR608ShortcutSettings COMMAND LR608ShortcutSettingsTest)
+
+    add_executable(LR608MidiCommandRouterTest Tests/MidiCommandRouterTests.cpp)
+    target_compile_features(LR608MidiCommandRouterTest PRIVATE cxx_std_20)
+    add_test(NAME LR608MidiCommandRouter COMMAND LR608MidiCommandRouterTest)
 
     add_executable(LR608SlotGridTest Tests/SlotGridNavigationTest.cpp)
     target_compile_features(LR608SlotGridTest PRIVATE cxx_std_20)

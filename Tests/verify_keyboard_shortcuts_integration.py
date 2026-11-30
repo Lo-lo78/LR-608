@@ -8,8 +8,8 @@ prefs = (root/'Source/ShortcutPreferences.h').read_text(encoding='utf-8')
 panel = (root/'Source/ShortcutEditorPanel.h').read_text(encoding='utf-8')
 keyboard = (root/'Source/ParameterKeyboardTheme.h').read_text(encoding='utf-8')
 keys = re.findall(r'Definition \{"([^\"]+)"', prefs)
-assert len(keys) == 43 and len(set(keys)) == len(keys)
-listener = source.split('bool LR608AudioProcessorEditor::keyPressed (', 1)[1]
+assert len(keys) == 44 and len(set(keys)) == len(keys)
+listener = source.split('bool LR608AudioProcessorEditor::dispatchShortcutKey (', 1)[1]
 assert set(re.findall(r'\bis\("([^\"]+)"\)', listener)) == set(keys)
 assert 'shortcutSettings.matches(id, chord)' in listener
 assert 'shortcutSettings.original(chord) >= 0 || shortcutSettings.assigned(chord) >= 0' in listener
@@ -19,7 +19,24 @@ assert 'if (globalOpen) return "Global";' in source
 assert 'refreshTheme();\n    attachment.reset();' in source
 assert 'lr608::engineTheme::save(activeThemeKey, !keyboardTheme)' in source
 assert 'keyTarget(current, offset, count)' in listener and 'blockTarget(current, -direction, count)' in listener
-assert 'if (inGrid && safe->keyboardTheme)' in source
+assert 'private juce::FocusChangeListener' in header
+assert 'addFocusChangeListener(this)' in source and 'removeFocusChangeListener(this)' in source
+assert 'if (!keyboardTheme) return;' in source
+assert 'safe->parameterSelector.hasKeyboardFocus(true) && safe->keyboardTheme' in source
+assert 'safe->announceMidiNavigation("Keyboard")' in source
+assert 'target==current){updateParameterLabel();announceMidiNavigation(selectedGridAutomationLine());}' in source
+assert 'button->setVisible(false)' in source and 'button->setAccessible(false)' in source
+assert 'initialize.setVisible(true)' not in source and 'aboutButton.setVisible(true)' not in source
+assert 'requestShortcutFocus(aboutButton)' not in source and 'requestShortcutFocus(savePreset)' not in source
+assert 'initialize.triggerClick()' not in source and 'help.triggerClick()' not in source and 'aboutButton.triggerClick()' not in source
+assert 'updateCurrentRowAccessibility()' in panel and 'list.setTitle(juce::isPositiveAndBelow(row,getNumRows()) ? commandName(row)' in panel
+assert 'sequenceList' not in panel
+assert 'Definition {"editShortcuts", "Edit Shortcuts", disabledChord}' in prefs
+assert 'midiCommandRouter.process(lr608::midiCommands::decode' in (root/'Source/PluginProcessor.cpp').read_text(encoding='utf-8')
+assert 'dispatchShortcutKey(toKey(d.original),focused,d.id)' in source
+assert 'midiCommandRouter.setMode(0,true)' in source
+assert 'MIDI: ' in panel and 'changeMidiSelected' in panel
+assert 'LR608MidiCommandRouterTest' in (root/'CMakeLists.txt').read_text(encoding='utf-8')
 assert 'keyboardTheme ? 0 : lr608ParameterSearchCharacter(key)' in listener
 assert 'editShortcuts.setExplicitFocusOrder(5)' in source and 'parameterValue.setExplicitFocusOrder (4)' in source
 assert 'requestShortcutFocus(editShortcuts)' in source
@@ -37,7 +54,7 @@ for match in re.finditer(r'std::array<juce::(?:Component|TextButton|ComboBox|Lab
     assert int(match[1]) == len([item for item in match[2].split(',') if item.strip()]), match[0]
 manual = (root/'Documentation/LR608Help.html').read_text(encoding='utf-8')
 for lang, body in re.findall(r'<article id="([a-z]+)"[^>]*>(.*?)</article>', manual, re.S):
-    assert 'Ctrl+Alt+K' in body and 'Edit Shortcuts' in body and '43' in body, lang
+    assert 'Ctrl+Alt+K' in body and 'Edit Shortcuts' in body and '44' in body, lang
 assert 'LR608ShortcutSettingsTest' in (root/'CMakeLists.txt').read_text(encoding='utf-8')
 assert 'verify_keyboard_shortcuts_integration.py' in (root/'.github/workflows/build-windows.yml').read_text(encoding='utf-8')
-print('PASS TEST37: all 43 shortcut IDs routed, engine themes, focus, live hints, accessible list and eight manuals')
+print('PASS TEST38: 44 shortcut IDs routed, independent MIDI, focus announcements, hidden actions, one accessible list and eight manuals')

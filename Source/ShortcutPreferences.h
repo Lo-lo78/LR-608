@@ -2,6 +2,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <array>
+#include "MidiCommandRouter.h"
 
 namespace lr608::shortcuts
 {
@@ -62,7 +63,8 @@ inline const std::array definitions {
     Definition {"maximum", "Maximum value", {K::homeKey, alt}},
     Definition {"minimum", "Minimum value", {K::endKey, alt}},
     Definition {"first", "First parameter", {K::homeKey, ctrl}},
-    Definition {"last", "Last parameter", {K::endKey, ctrl}}
+    Definition {"last", "Last parameter", {K::endKey, ctrl}},
+    Definition {"editShortcuts", "Edit Shortcuts", disabledChord}
 };
 inline Chord fromKey (const K& key)
 {
@@ -121,11 +123,53 @@ inline bool assignable (Chord chord)
     if (chord.mods == alt && chord.code == 'C') return false;
     return true;
 }
+using MidiBinding = midiCommands::Binding;
+inline juce::String midiName (MidiBinding b)
+{
+    using namespace midiCommands;
+    if (b.kind == none) return "Unassigned";
+    juce::String result = "Ch " + juce::String (static_cast<int> (b.channel + 1)) + ", ";
+    switch (b.kind) {
+        case noteOn: result += "Note On "; break;
+        case noteOff: result += "Note Off "; break;
+        case cc: result += "CC "; break;
+        case program: result += "Program "; break;
+        case bend: result += "Pitch Bend"; break;
+        case pressure: result += "Channel Aftertouch"; break;
+        case polyPressure: result += "Poly Aftertouch "; break;
+        default: return "Unassigned";
+    }
+    if (b.kind != bend && b.kind != pressure) result += juce::String (static_cast<int> (b.number));
+    if (continuous (b.kind)) {
+        constexpr const char* modes[] = {"Trigger", "Increment", "Decrement", "Release"};
+        result += ", " + juce::String (modes[b.mode]);
+    }
+    result += b.consume ? ", Consume" : ", Pass through";
+    return result;
+}
+using MidiRouter = midiCommands::Router<definitions.size()>;
 class Settings
 {
 public:
     Settings() { reset(); }
-    void reset() { for (size_t i = 0; i < values.size(); ++i) values[i] = definitions[i].original; }
+    void reset() { for (size_t i = 0; i < values.size(); ++i) values[i] = definitions[i].original; midiValues.fill (MidiBinding{}); }
+    MidiBinding getMidi (int row) const { return midiValues[static_cast<size_t> (row)]; }
+    bool hasMidiBindings() const { for (const auto& b : midiValues) if (b.kind != midiCommands::none) return true; return false; }
+    juce::String changeMidi (int row, MidiBinding binding)
+    {
+        if (! juce::isPositiveAndBelow (row, static_cast<int> (values.size())) || !midiCommands::valid (binding)) return "Invalid MIDI assignment";
+        for (size_t i = 0; i < midiValues.size(); ++i)
+            if (static_cast<int> (i) != row && midiCommands::conflicts (midiValues[i], binding))
+                return "MIDI already used by " + juce::String (definitions[i].name);
+        midiValues[static_cast<size_t> (row)] = binding;
+        return {};
+    }
+    void publishMidi (MidiRouter& router) const
+    {
+        std::array<unsigned, definitions.size()> scopes {};
+        for (size_t i = 0; i < scopes.size(); ++i) scopes[i] = 1;
+        router.configure (midiValues, scopes);
+    }
     Chord get (int row) const { return values[static_cast<size_t> (row)]; }
     Chord get (const char* id) const { const auto row = indexOf (id); return row >= 0 ? get (row) : Chord {}; }
     bool matches (const char* id, Chord chord) const { return chord != disabledChord && get (id) == chord; }
@@ -142,6 +186,7 @@ public:
     }
     int original (Chord chord) const
     {
+        if(chord == disabledChord) return -1;
         for (size_t i = 0; i < definitions.size(); ++i)
             if (definitions[i].original == chord) return static_cast<int> (i);
         return -1;
@@ -168,6 +213,18 @@ public:
         if (xml == nullptr || ! xml->hasTagName ("SHORTCUTS")) return result;
         for (auto* child = xml->getFirstChildElement(); child != nullptr; child = child->getNextElement())
         {
+            if (child->hasTagName ("MIDI"))
+            {
+                const auto row = indexOf (child->getStringAttribute ("id").toRawUTF8());
+                if (row >= 0)
+                {
+                    const MidiBinding b {static_cast<unsigned> (child->getIntAttribute ("kind")),
+                        static_cast<unsigned> (child->getIntAttribute ("channel")), static_cast<unsigned> (child->getIntAttribute ("number")),
+                        static_cast<unsigned> (child->getIntAttribute ("mode")), child->getBoolAttribute ("consume")};
+                    if (midiCommands::valid (b)) (void) result.changeMidi (row, b);
+                }
+                continue;
+            }
             if (! child->hasTagName ("KEY")) continue;
             const int row = indexOf (child->getStringAttribute ("id").toRawUTF8());
             if (row < 0) continue;
@@ -191,11 +248,23 @@ public:
             child->setAttribute ("id", definitions[i].id);
             child->setAttribute ("code", values[i].code);
             child->setAttribute ("mods", values[i].mods);
+            const auto b = midiValues[i];
+            if (b.kind != midiCommands::none)
+            {
+                auto* m = xml.createNewChildElement ("MIDI");
+                m->setAttribute ("id", definitions[i].id);
+                m->setAttribute ("kind", static_cast<int> (b.kind));
+                m->setAttribute ("channel", static_cast<int> (b.channel));
+                m->setAttribute ("number", static_cast<int> (b.number));
+                m->setAttribute ("mode", static_cast<int> (b.mode));
+                m->setAttribute ("consume", b.consume ? 1 : 0);
+            }
         }
         if (destination.getParentDirectory().createDirectory().failed()) return false;
         return destination.replaceWithText (xml.toString());
     }
 private:
     std::array<Chord, definitions.size()> values {};
+    std::array<MidiBinding, definitions.size()> midiValues {};
 };
 }

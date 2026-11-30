@@ -10,7 +10,7 @@ static int testShortcutSettings()
     const auto theme = indexOf ("theme");
     const auto grid = indexOf ("grid");
     const auto defaultTheme = settings.get (theme);
-    check (definitions.size() == 43);
+    check (definitions.size() == 44);
     check (settings.get ("copy") == Chord {'C', ctrl});
     check (settings.get ("paste") == Chord {'V', ctrl});
     check (settings.assigned ({'K', alt}) < 0);
@@ -64,12 +64,28 @@ static int testShortcutSettings()
     for (int i = 0; i < static_cast<int>(definitions.size()); ++i)
     {
         const auto& d = definitions[static_cast<size_t>(i)];
-        check(settings.assigned(d.original) == i);
-        check(settings.matches(d.id, d.original));
+        check(settings.assigned(d.original) == (d.original==disabledChord?-1:i));
+        check(settings.matches(d.id, d.original) == (d.original!=disabledChord));
         check(settings.change(i, disabledChord).isEmpty());
         check(!settings.matches(d.id, d.original));
         check(settings.change(i, d.original).isEmpty());
     }
+    const auto edit = indexOf("editShortcuts");
+    check(settings.get(edit)==disabledChord);
+    check(settings.change(edit, {'J',alt}).isEmpty());
+    check(settings.changeMidi(edit, {lr608::midiCommands::noteOn,15,60,lr608::midiCommands::trigger,true}).isEmpty());
+    check(settings.get(edit)==Chord{'J',alt});
+    check(settings.hasMidiBindings());
+    check(settings.changeMidi(theme, settings.getMidi(edit)).isNotEmpty());
+    check(settings.save(file));
+    const auto midiRestored=Settings::load(file);
+    check(midiRestored.get(edit)==settings.get(edit));
+    check(midiRestored.getMidi(edit)==settings.getMidi(edit));
+    check(settings.change(edit, disabledChord).isEmpty());
+    check(settings.hasMidiBindings());
+    check(settings.changeMidi(edit, {}).isEmpty());
+    check(!settings.hasMidiBindings());
+    file.deleteFile();
     check(settings.matches("automation", fromKey(K('A', juce::ModifierKeys(ctrl | shift), 1))));
     check(settings.matches("automation", fromKey(K('a', juce::ModifierKeys(ctrl | shift), 'a'))));
     check(settings.matches("automation", fromKey(K(1, juce::ModifierKeys(ctrl | shift), 1))));

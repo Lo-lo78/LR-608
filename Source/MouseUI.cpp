@@ -164,9 +164,9 @@ public:
             onCommit (getText());
     }
 
-    void editorHidden(juce::TextEditor* editor) override
+    void editorAboutToBeHidden(juce::TextEditor* editor) override
     {
-        juce::Label::editorHidden(editor);
+        juce::Label::editorAboutToBeHidden(editor);
         // Label finishes its commit/cancel first. Defer focus restoration so
         // the transient TextEditor is no longer the focused component.
         juce::MessageManager::callAsync([safe = juce::Component::SafePointer<CardValueLabel>(this)]

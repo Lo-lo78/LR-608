@@ -21,7 +21,12 @@ assert refresh.index('if (context != mouseGridContext)') < refresh.index('knobGr
 assert 'if (same && ! accentChanged)' in mouse and 'newEntries[i].sectionName != entries[i].sectionName' in mouse
 assert 'const auto focused = selected;' in mouse and 'viewport.setViewPosition' in mouse
 assert 'if (!userDragging) return;' in mouse and '!lr608::isEngineSelectorId(parameterID)' in mouse
-assert 'void editorHidden(juce::TextEditor* editor) override' in mouse
+assert 'void editorAboutToBeHidden(juce::TextEditor* editor) override' in mouse
+assert 'juce::Label::editorAboutToBeHidden(editor);' in mouse
+assert 'juce::Label::editorHidden(' not in mouse
+label=section(mouse,'void editorAboutToBeHidden(', 'std::function<void()> onFinished;')
+assert 'juce::MessageManager::callAsync' in label and 'SafePointer<CardValueLabel>' in label
+assert 'safe->onFinished()' in label
 assert 'safe->contextMenuOpen = false;' in mouse and 'safe->onInteractionEnded()' in mouse
 assert 'juce::ScopedValueSetter<bool> guard(applyingMouseValue, true)' in mouse
 assert 'parameterAttachmentChanging || mouseInteractionActive()' in editor

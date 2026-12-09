@@ -33,6 +33,10 @@ jobs:
         shell: powershell
         run: python Tests/verify_mouse_keyboard_integration.py
 
+      - name: Verify menu ergonomics and shortcut recovery
+        shell: powershell
+        run: python Tests/verify_menu_ergonomics.py
+
       - name: Build and test
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File Tools/build-windows.ps1

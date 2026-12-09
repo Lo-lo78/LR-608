@@ -65,13 +65,14 @@ inline const std::array definitions {
     Definition {"first", "First parameter", {K::homeKey, ctrl}},
     Definition {"last", "Last parameter", {K::endKey, ctrl}},
     Definition {"editShortcuts", "Edit Shortcuts", disabledChord},
-    Definition {"soundLayerFiles", "Sound and Layer Files", {'F', alt | shift}},
+    Definition {"soundLayerFiles", "File menu", {'F', alt | shift}},
     Definition {"saveSoundFile", "Save Sound to File", disabledChord},
     Definition {"loadSoundFile", "Load Sound from File", disabledChord},
     Definition {"saveLayerFile", "Save Layer to File", disabledChord},
     Definition {"loadLayerFile", "Load Layer from File", disabledChord},
     Definition {"resetSoundPreset", "Reset Sound to Loaded Preset", disabledChord},
-    Definition {"copyParameterValue", "Copy Parameter Value", disabledChord}
+    Definition {"copyParameterValue", "Copy Parameter Value", disabledChord},
+    Definition {"actionsMenu", "Actions menu", {'A', alt | shift}}
 };
 inline Chord fromKey (const K& key)
 {
@@ -159,7 +160,9 @@ class Settings
 {
 public:
     Settings() { reset(); }
-    void reset() { for (size_t i = 0; i < values.size(); ++i) values[i] = definitions[i].original; midiValues.fill (MidiBinding{}); }
+    bool enabled = true;
+    void clear() { values.fill(disabledChord); midiValues.fill(MidiBinding{}); }
+    void reset() { enabled = true; for (size_t i = 0; i < values.size(); ++i) values[i] = definitions[i].original; midiValues.fill (MidiBinding{}); }
     MidiBinding getMidi (int row) const { return midiValues[static_cast<size_t> (row)]; }
     bool hasMidiBindings() const { for (const auto& b : midiValues) if (b.kind != midiCommands::none) return true; return false; }
     juce::String changeMidi (int row, MidiBinding binding)
@@ -175,15 +178,15 @@ public:
     {
         std::array<unsigned, definitions.size()> scopes {};
         for (size_t i = 0; i < scopes.size(); ++i) scopes[i] = 1;
-        router.configure (midiValues, scopes);
+        router.configure (enabled ? midiValues : decltype(midiValues){}, scopes);
     }
     Chord get (int row) const { return values[static_cast<size_t> (row)]; }
     Chord get (const char* id) const { const auto row = indexOf (id); return row >= 0 ? get (row) : Chord {}; }
-    bool matches (const char* id, Chord chord) const { return chord != disabledChord && get (id) == chord; }
+    bool matches (const char* id, Chord chord) const { return enabled && chord != disabledChord && get (id) == chord; }
     juce::String hint (const char* id) const
     {
         const auto chord = get (id);
-        return chord == disabledChord ? juce::String {} : name (chord);
+        return !enabled || chord == disabledChord ? juce::String {} : name (chord);
     }
     int assigned (Chord chord) const
     {
@@ -202,6 +205,7 @@ public:
     {
         if (! juce::isPositiveAndBelow (row, static_cast<int> (values.size()))) return "Select a command first";
         if (! assignable (chord) || (chord == Chord {K::backspaceKey, 0} && row != indexOf("reset"))) return "Reserved or unsupported shortcut";
+        if (chord == Chord {'F', alt | shift} && row != indexOf("soundLayerFiles")) return "Alt+Shift+F is reserved for File";
         const int conflict = assigned (chord);
         if (conflict >= 0 && conflict != row)
             return "Shortcut already used by " + juce::String (definitions[static_cast<size_t> (conflict)].name);
@@ -213,12 +217,15 @@ public:
         return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
             .getChildFile ("Lo-lo78").getChildFile ("LR-608").getChildFile ("shortcuts.xml");
     }
-    static Settings load (const juce::File& location = file())
+    static Settings load (const juce::File& location = file(), bool* validFile = nullptr)
     {
         Settings result;
+        if (validFile != nullptr) *validFile = false;
         auto xml = juce::XmlDocument::parse (location);
         if (xml == nullptr || ! xml->hasTagName ("SHORTCUTS")) return result;
+        result.enabled = xml->getBoolAttribute("enabled", true);
         std::array<bool, definitions.size()> storedKeys {};
+        bool recognised = false;
         for (auto* child = xml->getFirstChildElement(); child != nullptr; child = child->getNextElement())
         {
             if (child->hasTagName ("MIDI"))
@@ -226,20 +233,22 @@ public:
                 const auto row = indexOf (child->getStringAttribute ("id").toRawUTF8());
                 if (row >= 0)
                 {
+                    recognised = true;
                     const MidiBinding b {static_cast<unsigned> (child->getIntAttribute ("kind")),
                         static_cast<unsigned> (child->getIntAttribute ("channel")), static_cast<unsigned> (child->getIntAttribute ("number")),
                         static_cast<unsigned> (child->getIntAttribute ("mode")), child->getBoolAttribute ("consume")};
-                    if (midiCommands::valid (b)) (void) result.changeMidi (row, b);
+                    if (!midiCommands::valid (b) || result.changeMidi (row, b).isNotEmpty()) return Settings {};
                 }
                 continue;
             }
             if (! child->hasTagName ("KEY")) continue;
             const int row = indexOf (child->getStringAttribute ("id").toRawUTF8());
             if (row < 0) continue;
+            recognised = true;
             if (! child->hasAttribute ("code") || ! child->hasAttribute ("mods")) return Settings {};
             const Chord chord {child->getIntAttribute ("code"), child->getIntAttribute ("mods")};
             if (! assignable (chord) || (chord == Chord {K::backspaceKey, 0} && row != indexOf("reset"))) return Settings {};
-            result.values[static_cast<size_t> (row)] = chord;
+            result.values[static_cast<size_t> (row)] = (chord == Chord {'F', alt | shift} && row != indexOf("soundLayerFiles")) ? disabledChord : chord;
             storedKeys[static_cast<size_t> (row)] = true;
         }
         // Preserve existing user bindings when an added command's new default
@@ -253,11 +262,13 @@ public:
         for (size_t i = 0; i < result.values.size(); ++i)
             for (size_t j = i + 1; j < result.values.size(); ++j)
                 if (result.values[i] == result.values[j] && result.values[i] != disabledChord) return Settings {};
+        if (validFile != nullptr) *validFile = recognised;
         return result;
     }
     bool save (const juce::File& destination = file()) const
     {
         juce::XmlElement xml ("SHORTCUTS");
+        xml.setAttribute("enabled", enabled ? 1 : 0);
         for (size_t i = 0; i < values.size(); ++i)
         {
             auto* child = xml.createNewChildElement ("KEY");

@@ -892,6 +892,9 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
     slotGridSelector.setTitle("Slot parameter");
     slotGridSelector.setDescription({});
     slotGridSelector.setWantsKeyboardFocus(true);
+    // Keep the native accessible grid alive and focusable, but do not paint the redundant row.
+    slotGridSelector.setAlpha(0.0f);
+    slotGridSelector.setInterceptsMouseClicks(false, false);
     slotGridSelector.setExplicitFocusOrder (1);
     for(int index=0;index<10;++index)
         slotGridSelector.addItem(juce::String(slotParameterNames[index]),index+1);
@@ -1005,28 +1008,16 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
     savePreset.setExplicitFocusOrder (12);savePreset.onClick=[this]{showPresetSave();};
     help.setExplicitFocusOrder (13);
     help.onClick = [this] { showHelpLanguageMenu(); };
-    aboutButton.setExplicitFocusOrder (14);
-    aboutButton.onClick = [this] { openAbout(); };
-    editShortcuts.setExplicitFocusOrder(5);
-    editShortcuts.setWantsKeyboardFocus(true);
-    editShortcuts.onClick = [this] { openShortcutEditor(); };
     designSurface.addChildComponent(shortcutEditor);
     shortcutEditor.setVisible(false);
-    shortcutEditor.onSave = [this](const lr608::shortcuts::Settings& proposed)
-    {
-        if (!proposed.save()) return false;
-        shortcutSettings = proposed;
-        shortcutSettings.publishMidi(processor.midiCommandRouter);
-        themeKeyDown = false;
-        refreshShortcutHints();
-        return true;
-    };
+    shortcutEditor.onSave = [this](const lr608::shortcuts::Settings& proposed) { return applyShortcutSettings(proposed); };
+    shortcutEditor.onFile = [this](bool saving, const lr608::shortcuts::Settings& pending) { chooseShortcutFile(saving, pending, true); };
     shortcutEditor.onClose = [this] { closeShortcutEditor(); };
     shortcutEditor.onCaptureChanged = [this] { syncMidiShortcutMode(true); };
 
 
     const auto aboutText = juce::String("LR-608\nVersion: ") + lr608Version
-        + "\nTest build: TEST40.3 - Unified mouse and keyboard interaction"
+        + "\nTest build: TEST40.5 - Menu ergonomics and shortcut files"
         + "\nRelease date: " + lr608ReleaseDate
         + "\nProject: " + lr608ProjectUrl
         + "\nContact: " + lr608ContactEmail
@@ -1042,7 +1033,7 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
           "Each of the 90 playable engines remembers Sound and FX independently, plus Global (181 preferences). "
           "Keyboard uses 36 direct keys per block and is announced when entering a Keyboard grid. "
           "Edit Shortcuts is available by Tab after Value or its numeric editor, with an optional shortcut initially unassigned. "
-          "The single accessible list offers 51 independent Keyboard and MIDI assignments, including disabling, conflict detection, search and reset. "
+          "The single accessible list offers 52 independent Keyboard and MIDI assignments, including disabling, conflict detection, search and reset. "
           "Keyboard is spoken on entering the parameter grid; pressing its direct key again reads the current value. "
           "Reset and other action buttons are hidden, but their shortcut commands remain available. "
           "Preferences are stored locally, not in kits. "
@@ -1080,10 +1071,10 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
     aboutClose.onClick = [this] { closeAbout(); }; aboutClose.addKeyListener(this);
     designSurface.addAndMakeVisible(aboutClose); aboutClose.setVisible(false);
 
-    for (auto* component : std::array<juce::Component*, 26> {
+    for (auto* component : std::array<juce::Component*, 24> {
                               &title, &status, &slotSelector, &engineSelector,&layerSelector,&noteSelector,&chokeTriggerSelector,&chokeTargetSelector,&rollDivisionSelector,&rollShuffleSelector,&rollReductionSelector,&outputSelector,&slotGridSelector,&parameterSelector,
                               &parameterValue, &slotValue, &reset, &initialize, &clearSlots, &previousPreset,
-                              &nextPreset, &loadPreset,&savePreset,&help,&aboutButton,&editShortcuts })
+                              &nextPreset, &loadPreset,&savePreset,&help })
     {
         component->setColour (juce::Label::textColourId, foreground);
         designSurface.addAndMakeVisible (*component);
@@ -1102,9 +1093,9 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
         box->setColour (juce::ComboBox::focusedOutlineColourId, cyan);
     }
 
-    for (auto* button : std::array<juce::TextButton*, 10> { &reset, &initialize, &clearSlots, &previousPreset,
+    for (auto* button : std::array<juce::TextButton*, 8> { &reset, &initialize, &clearSlots, &previousPreset,
                                                            &nextPreset, &loadPreset, &savePreset,
-                                                           &help, &aboutButton, &editShortcuts })
+                                                           &help })
     {
         button->setColour (juce::TextButton::buttonColourId, controlBackground);
         button->setColour (juce::TextButton::buttonOnColourId, orange);
@@ -1116,22 +1107,20 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
     loadPreset.setColour (juce::TextButton::buttonColourId, cyan.darker (0.58f));
     savePreset.setColour (juce::TextButton::buttonColourId, cyan.darker (0.58f));
     help.setColour (juce::TextButton::buttonColourId, yellow.darker (0.58f));
-    aboutButton.setColour (juce::TextButton::buttonColourId, yellow.darker (0.58f));
     // Keep only essential controls in the main window. The commands themselves
     // remain in the shortcut catalog and are dispatched without hidden clicks.
-    for (auto* button : std::array<juce::TextButton*,9>{&reset,&initialize,&clearSlots,&previousPreset,&nextPreset,&loadPreset,&savePreset,&help,&aboutButton})
+    for (auto* button : std::array<juce::TextButton*,8>{&reset,&initialize,&clearSlots,&previousPreset,&nextPreset,&loadPreset,&savePreset,&help})
     {
         button->setVisible(false);
         button->setAccessible(false);
         button->setWantsKeyboardFocus(false);
     }
 
-    for (auto* button : { &initialize, &clearSlots, &help, &aboutButton, &reset })
+    for (auto* button : { &initialize, &clearSlots, &help, &reset })
     {
         button->setMouseClickGrabsKeyboardFocus(false);
         button->setVisible(true);
     }
-    aboutButton.setButtonText("About");
     reset.setButtonText("Reset parameter");
 
     parameterValue.setColour (juce::Slider::backgroundColourId, controlBackground);
@@ -1260,9 +1249,10 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
     for (auto* button : { &zoom50, &zoom75, &zoom100, &zoom125 })
         button->setColour(juce::TextButton::buttonOnColourId, cyan);
     mousePresets.setButtonText("Browser");
-    mouseSave.setButtonText("Save preset");
+    mouseSave.setButtonText("Save Preset");
     mouseFiles.setButtonText("File...");
-    mouseResetSound.setButtonText("Reset All Parameters");
+    mouseResetSound.setButtonText("Reset Sounds");
+    mouseActions.setColour(juce::TextButton::buttonColourId, cyan.darker(0.38f));
     mouseSound.onClick = [this] { if (globalOpen) closeGlobal(true); if (slotFxPage) toggleSlotParameterPage(); else requestShortcutFocus(parameterSelector); };
     mouseFx.onClick = [this] { if (globalOpen) closeGlobal(true); if (!slotFxPage) toggleSlotParameterPage(); else requestShortcutFocus(parameterSelector); };
     mouseGlobal.onClick = [this] { if (globalOpen) closeGlobal(true); else openGlobal(); };
@@ -1379,20 +1369,20 @@ void LR608AudioProcessorEditor::paintDesign (juce::Graphics& g)
                             .getUnion (outputSelector.getBounds())
                             .getUnion (mouseRename.getBounds())
                             .expanded (10, 10);
-        slotPanel.setTop (slotSelector.getY() - 24);
+        slotPanel.setTop (slotSelector.getY() - 22);
         slotPanel.setBottom (mouseRename.getBottom() + 10);
         g.setColour (panel);
         g.fillRoundedRectangle (slotPanel.toFloat(), 7.0f);
         g.setColour (panelEdge.withAlpha (0.9f));
         g.drawRoundedRectangle (slotPanel.toFloat(), 7.0f, 1.0f);
 
-        const char* headings[] { "SLOT / ENGINE / LAYER", "MIDI NOTE / CHOKE", "ROLL PER SLOT", "OUTPUT / ACTIONS" };
-        const juce::Component* columns[] { &slotSelector, &noteSelector, &rollDivisionSelector, &outputSelector };
+        const char* headings[] { "SLOT", "ENGINE", "LAYER", "MIDI NOTE", "MIDI CHOKE TRIGGER", "MIDI CHOKE TARGET", "ROLL DIVISION", "ROLL SHUFFLE", "ROLL 2nd HIT Velocity.Reduction", "OUTPUT" };
+        const juce::Component* controls[] { &slotSelector, &engineSelector, &layerSelector, &noteSelector, &chokeTriggerSelector, &chokeTargetSelector, &rollDivisionSelector, &rollShuffleSelector, &rollReductionSelector, &outputSelector };
         g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
-        g.setColour (orange.withAlpha (0.9f));
-        for (int i = 0; i < 4; ++i)
-            g.drawText (headings[i], columns[i]->getX() + 4, columns[i]->getY() - 22,
-                        columns[i]->getWidth() - 8, 17, juce::Justification::centredLeft, true);
+        g.setColour (juce::Colour::fromRGB(255, 190, 65));
+        for (int i = 0; i < 10; ++i)
+            g.drawFittedText (headings[i], controls[i]->getX() + 4, controls[i]->getY() - 17,
+                        controls[i]->getWidth() - 8, 16, juce::Justification::centredLeft, 1);
     }
 
     if (knobGrid != nullptr && knobGrid->isVisible())
@@ -1403,7 +1393,7 @@ void LR608AudioProcessorEditor::paintDesign (juce::Graphics& g)
         g.setColour (panelEdge.withAlpha (0.5f));
         g.drawRoundedRectangle (gridPanel, 9.0f, 1.0f);
 
-        const auto infoRight = globalOpen ? designSurface.getWidth() - 30 : mouseActions.getX() - 12;
+        const auto infoRight = globalOpen ? mouseActions.getX() - 12 : slotValue.getX() - 12;
         auto infoRow = juce::Rectangle<int>(mouseGlobal.getRight() + 14, mouseGlobal.getY(),
             juce::jmax(0, infoRight - mouseGlobal.getRight() - 14), mouseGlobal.getHeight());
         g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
@@ -1432,7 +1422,6 @@ void LR608AudioProcessorEditor::resized()
     initialize.setBounds(header.removeFromLeft(124).reduced(0,5));
     header.removeFromLeft(8);
     clearSlots.setBounds(header.removeFromLeft(132).reduced(0,5));
-    aboutButton.setBounds(header.removeFromRight(84).reduced(0,5));header.removeFromRight(8);
     help.setBounds(header.removeFromRight(76).reduced(0,5));header.removeFromRight(8);
     mouseSave.setBounds(header.removeFromRight(104).reduced(0,5));header.removeFromRight(8);
     mousePresets.setBounds(header.removeFromRight(100).reduced(0,5));
@@ -1441,33 +1430,31 @@ void LR608AudioProcessorEditor::resized()
     {button->setBounds(zoomRow.removeFromLeft(56));zoomRow.removeFromLeft(4);}
     if (!globalOpen)
     {
-        area.removeFromTop(20);
-        auto slotBar = area.removeFromTop(122);
+        area.removeFromTop(10);
+        auto slotBar = area.removeFromTop(150);
         const int columnWidth=slotBar.getWidth()/4;
         auto col1=slotBar.removeFromLeft(columnWidth),col2=slotBar.removeFromLeft(columnWidth),col3=slotBar.removeFromLeft(columnWidth),col4=slotBar;
         const auto setThree=[](juce::Rectangle<int> bounds,juce::ComboBox& a,juce::ComboBox& b,juce::ComboBox& c)
-        {a.setBounds(bounds.removeFromTop(38));bounds.removeFromTop(4);b.setBounds(bounds.removeFromTop(38));bounds.removeFromTop(4);c.setBounds(bounds.removeFromTop(38));};
+        { for(auto* box : { &a, &b, &c }) { bounds.removeFromTop(17); box->setBounds(bounds.removeFromTop(30)); bounds.removeFromTop(3); } };
         setThree(col1,slotSelector,engineSelector,layerSelector);
         setThree(col2,noteSelector,chokeTriggerSelector,chokeTargetSelector);
         setThree(col3,rollDivisionSelector,rollShuffleSelector,rollReductionSelector);
-        outputSelector.setBounds(col4.removeFromTop(38));col4.removeFromTop(4);
-        mouseAudition.setBounds(col4.removeFromTop(38));col4.removeFromTop(4);
-        mouseRename.setBounds(col4.removeFromTop(38));
-        area.removeFromTop(10);
-        auto slotFocusRow=area.removeFromTop(32);
-        slotGridSelector.setBounds(slotFocusRow.removeFromLeft(slotFocusRow.getWidth()*3/4));
-        slotFocusRow.removeFromLeft(8);slotValue.setBounds(slotFocusRow);
+        col4.removeFromTop(17); outputSelector.setBounds(col4.removeFromTop(30)); col4.removeFromTop(20);
+        mouseAudition.setBounds(col4.removeFromTop(30)); col4.removeFromTop(20);
+        mouseRename.setBounds(col4.removeFromTop(30));
+        slotGridSelector.setBounds(slotSelector.getBounds());
     }
     area.removeFromTop(8);
     auto modeRow=area.removeFromTop(38);
     for(auto* button : {&mouseSound,&mouseFx,&mouseGlobal})
     {button->setBounds(modeRow.removeFromLeft(96).reduced(0,3));modeRow.removeFromLeft(6);}
-    mouseResetSound.setBounds(modeRow.removeFromRight(230).reduced(0,3));modeRow.removeFromRight(6);
+    mouseResetSound.setBounds(modeRow.removeFromRight(122).reduced(0,3));modeRow.removeFromRight(6);
     mouseFiles.setBounds(modeRow.removeFromRight(104).reduced(0,3));modeRow.removeFromRight(6);
     mouseActions.setBounds(modeRow.removeFromRight(94).reduced(0,3));
+    modeRow.removeFromRight(6);
+    if (!globalOpen) slotValue.setBounds(modeRow.removeFromRight(222).reduced(0,3));
     area.removeFromTop(8);
-    auto footer=area.removeFromBottom(26);
-    if (!globalOpen) {editShortcuts.setBounds(footer.removeFromRight(160));footer.removeFromRight(8);}
+    auto footer=area.removeFromBottom(18);
     status.setBounds(footer);
     area.removeFromBottom(6);
     auto keyboardStrip=area.removeFromBottom(46);
@@ -1842,7 +1829,7 @@ void LR608AudioProcessorEditor::openGlobal()
     positionWasInGrid=focused==&parameterSelector||focused==&parameterValue||(focused!=nullptr&&parameterValue.isParentOf(focused));
     positionBeforeGlobalColumn=selectedSlotColumn;positionBeforeGlobalSlot=selectedSlot;
     globalSnapshot.clear();for(const auto*id:{"slider256","outputWarmth","transientAttack","transientSustain","transientSpeed","transientFocus"})globalSnapshot.emplace_back(id,processor.parameters.getRawParameterValue(id)->load());
-    globalOpen=true;slotGridSelector.setVisible(false);slotSelector.setVisible(false);engineSelector.setVisible(false);layerSelector.setVisible(false);noteSelector.setVisible(false);chokeTriggerSelector.setVisible(false);chokeTargetSelector.setVisible(false);rollDivisionSelector.setVisible(false);rollShuffleSelector.setVisible(false);rollReductionSelector.setVisible(false);outputSelector.setVisible(false);slotValue.setVisible(false);initialize.setVisible(false);clearSlots.setVisible(false);previousPreset.setVisible(false);nextPreset.setVisible(false);help.setVisible(false);aboutButton.setVisible(false);editShortcuts.setVisible(false);title.setText("Global",juce::dontSendNotification);parameterSelector.setTitle("Global");pageSelector.setSelectedItemIndex(11,juce::dontSendNotification);updateParameterList();setListIndex(globalGridIndex);requestShortcutFocus(parameterSelector);announce(keyboardTheme && parameterSelector.hasKeyboardFocus(true) ? "Global, Keyboard" : "Global");
+    globalOpen=true;slotGridSelector.setVisible(false);slotSelector.setVisible(false);engineSelector.setVisible(false);layerSelector.setVisible(false);noteSelector.setVisible(false);chokeTriggerSelector.setVisible(false);chokeTargetSelector.setVisible(false);rollDivisionSelector.setVisible(false);rollShuffleSelector.setVisible(false);rollReductionSelector.setVisible(false);outputSelector.setVisible(false);slotValue.setVisible(false);initialize.setVisible(false);clearSlots.setVisible(false);previousPreset.setVisible(false);nextPreset.setVisible(false);help.setVisible(false);title.setText("Global",juce::dontSendNotification);parameterSelector.setTitle("Global");pageSelector.setSelectedItemIndex(11,juce::dontSendNotification);updateParameterList();setListIndex(globalGridIndex);requestShortcutFocus(parameterSelector);announce(keyboardTheme && parameterSelector.hasKeyboardFocus(true) ? "Global, Keyboard" : "Global");
 }
 
 void LR608AudioProcessorEditor::closeGlobal(bool accept)
@@ -1850,7 +1837,7 @@ void LR608AudioProcessorEditor::closeGlobal(bool accept)
     if(!globalOpen)return;
     if(!accept)for(const auto&entry:globalSnapshot)if(auto*p=processor.parameters.getParameter(entry.first)){p->beginChangeGesture();p->setValueNotifyingHost(p->convertTo0to1(entry.second));p->endChangeGesture();}
     const auto globalItem=parameterSelector.getSelectedItemIndex();if(globalItem>=0){globalGridIndex=globalItem;processor.parameters.state.setProperty("uiGlobalGrid",globalItem,nullptr);}
-    globalOpen=false;title.setText("LR-608",juce::dontSendNotification);parameterSelector.setTitle("Parameter");slotGridSelector.setVisible(true);slotSelector.setVisible(true);engineSelector.setVisible(true);layerSelector.setVisible(true);noteSelector.setVisible(true);chokeTriggerSelector.setVisible(true);chokeTargetSelector.setVisible(true);rollDivisionSelector.setVisible(true);rollShuffleSelector.setVisible(true);rollReductionSelector.setVisible(true);outputSelector.setVisible(true);slotValue.setVisible(true);initialize.setVisible(false);clearSlots.setVisible(false);previousPreset.setVisible(false);nextPreset.setVisible(false);help.setVisible(false);aboutButton.setVisible(false);editShortcuts.setVisible(true);selectedSlot=positionBeforeGlobalSlot;selectedSlotColumn=positionBeforeGlobalColumn;syncSlotBar(true);saveUiPosition(positionWasInGrid);
+    globalOpen=false;title.setText("LR-608",juce::dontSendNotification);parameterSelector.setTitle("Parameter");slotGridSelector.setVisible(true);slotSelector.setVisible(true);engineSelector.setVisible(true);layerSelector.setVisible(true);noteSelector.setVisible(true);chokeTriggerSelector.setVisible(true);chokeTargetSelector.setVisible(true);rollDivisionSelector.setVisible(true);rollShuffleSelector.setVisible(true);rollReductionSelector.setVisible(true);outputSelector.setVisible(true);slotValue.setVisible(true);initialize.setVisible(false);clearSlots.setVisible(false);previousPreset.setVisible(false);nextPreset.setVisible(false);help.setVisible(false);selectedSlot=positionBeforeGlobalSlot;selectedSlotColumn=positionBeforeGlobalColumn;syncSlotBar(true);saveUiPosition(positionWasInGrid);
     if(positionWasInGrid)requestShortcutFocus(parameterSelector);else focusSlotColumn(selectedSlotColumn);
     announce(juce::String(accept?"Global confirmed":"Global cancelled") + (positionWasInGrid && keyboardTheme && parameterSelector.hasKeyboardFocus(true) ? ", Keyboard" : ""));
 }
@@ -2235,7 +2222,7 @@ void LR608AudioProcessorEditor::restoreMenuFocus(juce::Component* target)
     auto* focused = juce::Component::getCurrentlyFocusedComponent();
     if (focused != nullptr && focused != this && !isParentOf(focused)) return;
     if (focused != target && (focused==&slotGridSelector || focused==&slotValue
-        || focused==&parameterSelector || focused==&parameterValue || focused==&editShortcuts)) return;
+        || focused==&parameterSelector || focused==&parameterValue)) return;
     if (auto* peer = getPeer(); peer != nullptr && peer->isFocused() && !target->hasKeyboardFocus(true))
         target->grabKeyboardFocus();
 }
@@ -2246,8 +2233,8 @@ void LR608AudioProcessorEditor::refreshMouseMode()
     mouseFx.setToggleState(!globalOpen && slotFxPage, juce::dontSendNotification);
     mouseGlobal.setToggleState(globalOpen, juce::dontSendNotification);
     for (auto* button : { &mouseAudition, &mouseRename, &mousePresets, &mouseSave, &mouseActions, &mouseFiles, &mouseResetSound })
-        button->setVisible(button->isEnabled() && !globalOpen);
-    for (auto* button : { &initialize, &clearSlots, &help, &aboutButton })
+        button->setVisible(button->isEnabled() && (!globalOpen || button == &mouseFiles || button == &mouseActions));
+    for (auto* button : { &initialize, &clearSlots, &help })
         button->setVisible(button->isEnabled() && !globalOpen);
     // Reset stays visible even for an empty page (disabled), but not in an overlay.
     reset.setVisible(knobGrid != nullptr && knobGrid->isVisible());
@@ -2266,9 +2253,9 @@ void LR608AudioProcessorEditor::resetSoundToBaseline()
     if(result.failed()){announce(result.getErrorMessage());return;}
     syncSlotBar(true,false);announce("Sound reset to loaded preset. Slot "+slotDisplayName(selectedSlot));
 }
-void LR608AudioProcessorEditor::copyParameterValue()
+void LR608AudioProcessorEditor::copyParameterValue(juce::Component* focus)
 {
-    auto* focus=juce::Component::getCurrentlyFocusedComponent();
+    if(focus==nullptr)focus=juce::Component::getCurrentlyFocusedComponent();
     const bool slotArea=focus==&slotGridSelector||focus==&slotValue;
     if(auto* param=slotArea?selectedSlotAutomationParameter():selectedGridAutomationParameter())
     {
@@ -2276,15 +2263,98 @@ void LR608AudioProcessorEditor::copyParameterValue()
     }
     else announce("No parameter selected");
 }
+bool LR608AudioProcessorEditor::applyShortcutSettings(const lr608::shortcuts::Settings& proposed)
+{
+    if (!proposed.save()) return false;
+    shortcutSettings = proposed;
+    shortcutSettings.publishMidi(processor.midiCommandRouter);
+    themeKeyDown = false;
+    syncMidiShortcutMode(true);
+    refreshShortcutHints();
+    return true;
+}
+
+void LR608AudioProcessorEditor::chooseShortcutFile(bool saving, const lr608::shortcuts::Settings& snapshot, bool fromEditor)
+{
+    if (soundFileDialogOpen) return;
+    const auto folder=juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("LR-608").getChildFile("Shortcuts");
+    if (folder.createDirectory().failed()) { announce("Cannot create Shortcuts folder"); return; }
+    auto* current=juce::Component::getCurrentlyFocusedComponent();
+    if(current==nullptr || !isParentOf(current)) current=&mainFocusFallback();
+    const auto focus=juce::Component::SafePointer<juce::Component>(current);
+    soundFileDialogOpen=true; syncMidiShortcutMode(true);
+    soundFileChooser=std::make_unique<juce::FileChooser>(saving ? "Save Shortcuts" : "Load Shortcuts", saving ? folder.getChildFile("Shortcuts.xml") : folder, "*.xml", true);
+    soundFileChooser->launchAsync(juce::FileBrowserComponent::canSelectFiles | (saving ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting : juce::FileBrowserComponent::openMode),
+        [safe=juce::Component::SafePointer(this),saving,snapshot,fromEditor,focus](const juce::FileChooser& chooser)
+    {
+        if(safe==nullptr)return;
+        const auto selected=chooser.getResult();
+        juce::MessageManager::callAsync([safe,saving,snapshot,fromEditor,focus,selected]
+        {
+            if(safe==nullptr)return;
+            safe->soundFileChooser.reset(); safe->soundFileDialogOpen=false; safe->syncMidiShortcutMode(true);
+            lr608::shortcuts::Settings loaded;
+            bool useLoaded=false;
+            juce::String message;
+            if(selected!=juce::File())
+            {
+                if(saving)
+                {
+                    const auto file=selected.withFileExtension(".xml");
+                    if(file!=selected && file.existsAsFile())message="File exists. Select the full XML file name to confirm overwrite";
+                    else if(file==lr608::shortcuts::Settings::file())message="Choose a separate export file";
+                    else message=snapshot.save(file)?"Shortcuts saved":"Could not save shortcuts";
+                }
+                else
+                {
+                    bool valid=false;
+                    loaded=lr608::shortcuts::Settings::load(selected,&valid);
+                    if(!valid)message="Invalid shortcut file. Assignments unchanged";
+                    else if(fromEditor){useLoaded=true;message="Shortcuts loaded. Press OK to save or Cancel to discard.";}
+                    else message=safe->applyShortcutSettings(loaded)?"Shortcuts loaded":"Could not apply shortcuts";
+                }
+            }
+            if(fromEditor)safe->shortcutEditor.fileFinished(useLoaded?&loaded:nullptr,message,saving);
+            else { if(focus!=nullptr) safe->requestShortcutFocus(*focus); if(message.isNotEmpty())safe->announce(message); }
+        });
+    });
+}
+
+void LR608AudioProcessorEditor::changeShortcutState(int action)
+{
+    if(action==14)
+    {
+        auto proposed=shortcutSettings; proposed.enabled=!proposed.enabled;
+        announce(applyShortcutSettings(proposed)?(proposed.enabled?"Shortcuts enabled":"Shortcuts disabled"):"Could not save shortcuts");
+        return;
+    }
+    const auto focus=juce::Component::SafePointer<juce::Component>(juce::Component::getCurrentlyFocusedComponent());
+    soundFileDialogOpen=true;syncMidiShortcutMode(true);
+    juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, action==15?"Clear All Shortcuts":"Reset All Shortcuts",
+        action==15?"Remove every keyboard and MIDI assignment?":"Restore default keyboard assignments and clear MIDI assignments?", "OK", "Cancel", this,
+        juce::ModalCallbackFunction::create([safe=juce::Component::SafePointer(this),action,focus](int result)
+        {
+            if(safe==nullptr)return;
+            safe->soundFileDialogOpen=false;safe->syncMidiShortcutMode(true);
+            if(result!=0)
+            {
+                auto proposed=safe->shortcutSettings;
+                if(action==15)proposed.clear();else proposed.reset();
+                safe->announce(safe->applyShortcutSettings(proposed)?(action==15?"All assignments cleared":"Shortcuts reset"):"Could not save shortcuts");
+            }
+            if(focus!=nullptr)safe->requestShortcutFocus(*focus);
+        }));
+}
+
 void LR608AudioProcessorEditor::showFileMenu()
 {
-    if(globalOpen||soundFileDialogOpen||mousePopupOpen)return;
+    if(soundFileDialogOpen||mousePopupOpen||shortcutEditor.isVisible()||aboutOpen||presetBrowserOpen||presetSaveOpen||slotNameEditorOpen||slotReportOpen)return;
     juce::PopupMenu menu;
-    menu.addItem(1,"Save Sound to File");menu.addItem(2,"Load Sound from File");
-    menu.addSeparator();menu.addItem(3,"Save Layer to File");menu.addItem(4,"Load Layer from File");
-    menu.addSeparator();menu.addItem(5,"Reset Sound to Loaded Preset");menu.addItem(6,"Copy Parameter Value");
-    menu.addItem(11,"More actions (MIDI Note / Layers)");
-    juce::PopupMenu zoom;zoom.addItem(7,"50%");zoom.addItem(8,"75%");zoom.addItem(9,"100%");zoom.addItem(10,"125%");menu.addSubMenu("Zoom",zoom);
+    menu.addItem(1,"Save Sound to File",!globalOpen);menu.addItem(2,"Load Sound from File",!globalOpen);
+    menu.addSeparator();menu.addItem(3,"Save Layer to File",!globalOpen);menu.addItem(4,"Load Layer from File",!globalOpen);
+    menu.addSeparator();menu.addItem(11,"Edit Shortcuts");menu.addItem(12,"Save Shortcuts");menu.addItem(13,"Load Shortcuts");
+    menu.addItem(14,shortcutSettings.enabled?"Disable Shortcuts":"Enable Shortcuts");menu.addItem(15,"Clear All Shortcuts");menu.addItem(16,"Reset All Shortcuts");
+    menu.addSeparator();juce::PopupMenu zoom;zoom.addItem(7,"50%");zoom.addItem(8,"75%");zoom.addItem(9,"100%");zoom.addItem(10,"125%");menu.addSubMenu("Zoom",zoom);
     auto* current=juce::Component::getCurrentlyFocusedComponent();
     if(current==nullptr || !isParentOf(current))current=&mainFocusFallback();
     const auto focus=juce::Component::SafePointer<juce::Component>(current);
@@ -2294,12 +2364,13 @@ void LR608AudioProcessorEditor::showFileMenu()
     {
         if(safe==nullptr)return;
         safe->mousePopupOpen=false;safe->syncMidiShortcutMode();
-        if(safe->globalOpen || safe->selectedSlot!=slotAtOpen || !safe->mouseFiles.isEnabled())return;
+        if(!safe->mouseFiles.isEnabled())return;
         safe->restoreMenuFocus(focus.getComponent());
-        if(id>=1&&id<=4)safe->chooseSoundLayerFile(id>=3,id==1||id==3);
-        if(id==5)safe->resetSoundToBaseline();if(id==6)safe->copyParameterValue();
+        if(id>=1&&id<=4 && !safe->globalOpen && safe->selectedSlot==slotAtOpen)safe->chooseSoundLayerFile(id>=3,id==1||id==3);
         if(id>=7&&id<=10)safe->applyZoom(0.5f+0.25f*float(id-7));
-        if(id==11)juce::MessageManager::callAsync([safe]{if(safe!=nullptr)safe->showMouseActions();});
+        if(id==11){safe->openShortcutEditor();if(safe->shortcutEditor.isVisible() && focus!=nullptr)safe->shortcutReturnFocus=focus;}
+        if(id==12||id==13)safe->chooseShortcutFile(id==12,safe->shortcutSettings,false);
+        if(id>=14&&id<=16)safe->changeShortcutState(id);
     });
 }
 void LR608AudioProcessorEditor::chooseSoundLayerFile(bool isLayer,bool saving)
@@ -2382,10 +2453,14 @@ void LR608AudioProcessorEditor::importSoundLayerFile(const juce::File& file,bool
 
 void LR608AudioProcessorEditor::showMouseActions()
 {
-    if (globalOpen || mousePopupOpen || soundFileDialogOpen) return;
+    if (mousePopupOpen || soundFileDialogOpen || shortcutEditor.isVisible() || aboutOpen || presetBrowserOpen || presetSaveOpen || slotNameEditorOpen || slotReportOpen) return;
     juce::PopupMenu menu;
-    menu.addItem(1, "Previous preset"); menu.addItem(2, "Next preset");
-    menu.addItem(3, "Initialize"); menu.addItem(4, "Clear all slots");
+    menu.addItem(1, "Previous preset", !globalOpen); menu.addItem(2, "Next preset", !globalOpen);
+    menu.addSeparator();
+    menu.addItem(3, "Initialize", !globalOpen); menu.addItem(4, "Clear All Slots", !globalOpen);
+    menu.addSeparator();
+    menu.addItem(5, "Reset Sound to Loaded Preset", !globalOpen); menu.addItem(6, "Copy Parameter Value");
+    menu.addSeparator();
     const int note=selectedSlotMidiNote();
     const int slotAtOpen=selectedSlot;
     juce::PopupMenu layers;
@@ -2395,11 +2470,11 @@ void LR608AudioProcessorEditor::showMouseActions()
     layers.addSeparator();
     layers.addItem(10, "Delete selected layer", processor.isSlotLayerAllocated(selectedSlot));
     layers.addItem(11, "Delete all layers of MIDI Note " + juce::String(note));
-    menu.addSubMenu("Edit MIDI Note / Layers", layers);
-    menu.addItem(12, "Slot report");
-    menu.addItem(13, "MIDI keyboard editing", true, midiKeyboardModeEnabled);
+    menu.addSubMenu("Edit MIDI Note / Layers", layers, !globalOpen);
+    menu.addItem(12, "Slot report", !globalOpen);
+    menu.addItem(13, "MIDI keyboard editing", !globalOpen, midiKeyboardModeEnabled);
     menu.addSeparator();
-    menu.addItem(5, "Help"); menu.addItem(6, "About");
+    menu.addItem(14, "Edit Shortcuts");
     auto* current=juce::Component::getCurrentlyFocusedComponent();
     if(current==nullptr || !isParentOf(current))current=&mainFocusFallback();
     const auto focus=juce::Component::SafePointer<juce::Component>(current);
@@ -2409,7 +2484,8 @@ void LR608AudioProcessorEditor::showMouseActions()
         {
             if (safe == nullptr) return;
             safe->mousePopupOpen=false;safe->syncMidiShortcutMode();
-            if (!safe->mouseActions.isEnabled() || safe->globalOpen || safe->selectedSlot!=slotAtOpen) return;
+            if (!safe->mouseActions.isEnabled()) return;
+            if (result != 0 && result != 6 && result != 14 && (safe->globalOpen || safe->selectedSlot!=slotAtOpen)) return;
             safe->restoreMenuFocus(focus.getComponent());
             if (result>=7 && result<=11 && safe->selectedSlotMidiNote()!=note) return;
             switch (result) {
@@ -2417,8 +2493,8 @@ void LR608AudioProcessorEditor::showMouseActions()
                 case 2: safe->changePreset(1); break;
                 case 3: safe->initializeAll(); break;
                 case 4: safe->clearAllSlots(); break;
-                case 5: safe->showHelpLanguageMenu(); break;
-                case 6: safe->openAbout(); break;
+                case 5: safe->resetSoundToBaseline(); break;
+                case 6: safe->copyParameterValue(focus.getComponent()); break;
                 case 7: safe->copyMidiKey(false,note); break;
                 case 8: safe->copyMidiKey(true,note); break;
                 case 9: safe->pasteMidiKey(note); break;
@@ -2426,6 +2502,7 @@ void LR608AudioProcessorEditor::showMouseActions()
                 case 11: safe->clearMidiKey(note); break;
                 case 12: safe->handleSlotReportShortcut(); break;
                 case 13: safe->toggleMidiKeyboardMode(); break;
+                case 14: safe->openShortcutEditor(); if(safe->shortcutEditor.isVisible() && focus!=nullptr)safe->shortcutReturnFocus=focus; break;
                 default: break;
             }
         });
@@ -2956,10 +3033,10 @@ void LR608AudioProcessorEditor::setMainControlsEnabled(bool enabled)
                          &mouseRename, &mousePresets, &mouseSave, &mouseActions, &mouseFiles, &mouseResetSound, &zoom50, &zoom75, &zoom100, &zoom125 })
     {
         button->setEnabled(enabled);
-        button->setVisible(enabled && (!globalOpen || button == &mouseSound || button == &mouseFx || button == &mouseGlobal || button == &zoom50 || button == &zoom75 || button == &zoom100 || button == &zoom125));
+        button->setVisible(enabled && (!globalOpen || button == &mouseSound || button == &mouseFx || button == &mouseGlobal || button == &mouseFiles || button == &mouseActions || button == &zoom50 || button == &zoom75 || button == &zoom100 || button == &zoom125));
     }
-    for(auto*control:std::array<juce::Component*,24>{&slotGridSelector,&slotValue,&slotSelector,&engineSelector,&layerSelector,&noteSelector,&chokeTriggerSelector,&chokeTargetSelector,&rollDivisionSelector,&rollShuffleSelector,&rollReductionSelector,&outputSelector,&parameterSelector,&parameterValue,&reset,&initialize,&clearSlots,&previousPreset,&nextPreset,&loadPreset,&savePreset,&help,&aboutButton,&editShortcuts})control->setEnabled(enabled);
-    for (auto* button : { &initialize, &clearSlots, &help, &aboutButton })
+    for(auto*control:std::array<juce::Component*,22>{&slotGridSelector,&slotValue,&slotSelector,&engineSelector,&layerSelector,&noteSelector,&chokeTriggerSelector,&chokeTargetSelector,&rollDivisionSelector,&rollShuffleSelector,&rollReductionSelector,&outputSelector,&parameterSelector,&parameterValue,&reset,&initialize,&clearSlots,&previousPreset,&nextPreset,&loadPreset,&savePreset,&help})control->setEnabled(enabled);
+    for (auto* button : { &initialize, &clearSlots, &help })
         button->setVisible(enabled && !globalOpen);
     reset.setVisible(enabled);
     if(enabled && visibleCatalogIndices.empty()){parameterValue.setEnabled(false);reset.setEnabled(false);}
@@ -2981,7 +3058,7 @@ void LR608AudioProcessorEditor::openPresetBrowser()
     presetBrowserReturnGridIndex=parameterSelector.getSelectedItemIndex();
     if(auto* focused=juce::Component::getCurrentlyFocusedComponent())
     {
-        for(auto* control:std::array<juce::Component*,24>{&slotGridSelector,&slotValue,&slotSelector,&engineSelector,&layerSelector,&noteSelector,&chokeTriggerSelector,&chokeTargetSelector,&rollDivisionSelector,&rollShuffleSelector,&rollReductionSelector,&outputSelector,&parameterSelector,&parameterValue,&reset,&initialize,&clearSlots,&previousPreset,&nextPreset,&loadPreset,&savePreset,&help,&aboutButton,&editShortcuts})
+        for(auto* control:std::array<juce::Component*,22>{&slotGridSelector,&slotValue,&slotSelector,&engineSelector,&layerSelector,&noteSelector,&chokeTriggerSelector,&chokeTargetSelector,&rollDivisionSelector,&rollShuffleSelector,&rollReductionSelector,&outputSelector,&parameterSelector,&parameterValue,&reset,&initialize,&clearSlots,&previousPreset,&nextPreset,&loadPreset,&savePreset,&help})
             if(focused==control||control->isParentOf(focused)){presetBrowserReturnFocus=control;break;}
         presetBrowserReturnWasInGrid=presetBrowserReturnFocus==&parameterSelector;
     }
@@ -3263,17 +3340,22 @@ bool LR608AudioProcessorEditor::navigateAboutText(const juce::KeyPress&key)
 
 void LR608AudioProcessorEditor::showHelpLanguageMenu()
 {
+    if(mousePopupOpen||soundFileDialogOpen)return;
     juce::PopupMenu menu;
     menu.setLookAndFeel (helpMenuLookAndFeel.get());
     menu.addSectionHeader("Help language");
     menu.addItem(1,"English");menu.addItem(2,"Italiano");menu.addItem(3,juce::String::fromUTF8("Español"));menu.addItem(4,juce::String::fromUTF8("Português"));
     menu.addItem(5,juce::String::fromUTF8("Français"));menu.addItem(6,juce::String::fromUTF8("Русский"));menu.addItem(7,juce::String::fromUTF8("中文"));menu.addItem(8,juce::String::fromUTF8("日本語"));
 
+    menu.addSeparator();menu.addItem(9,"About");
     auto* current=juce::Component::getCurrentlyFocusedComponent();
     if(current==nullptr||!isParentOf(current)||!current->isShowing())current=&mainFocusFallback();
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(current),[safe=juce::Component::SafePointer(this), returnFocus=juce::Component::SafePointer<juce::Component>(current)](int result)
+    mousePopupOpen=true;syncMidiShortcutMode();
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(help.isShowing() ? static_cast<juce::Component*>(&help) : current),[safe=juce::Component::SafePointer(this), returnFocus=juce::Component::SafePointer<juce::Component>(current)](int result)
     {
         if(safe==nullptr)return;
+        safe->mousePopupOpen=false;safe->syncMidiShortcutMode();
+        if(result==9){safe->restoreMenuFocus(returnFocus.getComponent());safe->openAbout();if(safe->aboutOpen && returnFocus!=nullptr)safe->aboutReturnFocus=returnFocus;return;}
         if(result==0){juce::Timer::callAfterDelay(50,[safe,returnFocus]{if(safe!=nullptr){auto* target=returnFocus.getComponent();if(target==nullptr||!target->isShowing()||!target->isEnabled())target=&safe->mainFocusFallback();safe->requestShortcutFocus(*target);}});return;}
         static constexpr const char*codes[]{"en","it","es","pt","fr","ru","zh","ja"};
         if(juce::isPositiveAndBelow(result-1,int(std::size(codes))))safe->openHelp(codes[result-1]);
@@ -3507,7 +3589,7 @@ void LR608AudioProcessorEditor::refreshShortcutHints()
     const auto hint = [this](const char* id) {
         auto text=shortcutSettings.hint(id);
         const int row=lr608::shortcuts::indexOf(id);
-        if(row>=0 && shortcutSettings.getMidi(row).kind!=lr608::midiCommands::none)
+        if(shortcutSettings.enabled && row>=0 && shortcutSettings.getMidi(row).kind!=lr608::midiCommands::none)
             text+=(text.isEmpty()?juce::String():juce::String(", "))+"MIDI: "+lr608::shortcuts::midiName(shortcutSettings.getMidi(row));
         return text;
     };
@@ -3520,9 +3602,6 @@ void LR608AudioProcessorEditor::refreshShortcutHints()
     loadPreset.setDescription(hint("browser"));
     savePreset.setDescription(hint("save"));
     help.setDescription(hint("help"));
-    aboutButton.setButtonText("About" + (hint("about").isEmpty() ? juce::String() : "  " + hint("about")));
-    aboutButton.setDescription(hint("about"));
-    editShortcuts.setDescription(hint("editShortcuts"));
     auto valueHint = hint("value");
     if (const auto numericHint = hint("numeric"); numericHint.isNotEmpty())
         valueHint += (valueHint.isEmpty() ? juce::String() : juce::String(", ")) + "Edit " + numericHint;
@@ -3533,7 +3612,7 @@ void LR608AudioProcessorEditor::refreshShortcutHints()
 
 void LR608AudioProcessorEditor::openShortcutEditor()
 {
-    if (globalOpen || shortcutEditor.isVisible() || aboutOpen || presetBrowserOpen || presetSaveOpen || slotNameEditorOpen || slotReportOpen) return;
+    if (shortcutEditor.isVisible() || aboutOpen || presetBrowserOpen || presetSaveOpen || slotNameEditorOpen || slotReportOpen) return;
     shortcutReturnFocus=juce::Component::getCurrentlyFocusedComponent();
     pendingShortcutFocusTarget = nullptr;
     cancelPendingUpdate();
@@ -3555,7 +3634,7 @@ void LR608AudioProcessorEditor::closeShortcutEditor()
     reset.setEnabled(!visibleCatalogIndices.empty());
     refreshShortcutHints();
     auto* target=shortcutReturnFocus.getComponent();shortcutReturnFocus=nullptr;
-    if(target==nullptr||!isParentOf(target)||!target->isShowing()||!target->isEnabled())target=&editShortcuts;
+    if(target==nullptr||!isParentOf(target)||!target->isShowing()||!target->isEnabled())target=&mainFocusFallback();
     requestShortcutFocus(*target);
 }
 
@@ -3563,7 +3642,7 @@ unsigned LR608AudioProcessorEditor::midiShortcutScope() const
 {
     if (!isShowing() || soundFileDialogOpen || mouseInteractionActive()) return 0;
     if (shortcutEditor.isVisible()) return shortcutEditor.isMidiLearning() ? lr608::midiCommands::learn : 0;
-    if (juce::Component::getCurrentlyModalComponent() != nullptr || aboutOpen || presetBrowserOpen
+    if (!shortcutSettings.enabled || juce::Component::getCurrentlyModalComponent() != nullptr || aboutOpen || presetBrowserOpen
         || presetSaveOpen || presetDeleteConfirmationOpen || presetOverwriteConfirmationOpen
         || slotNameEditorOpen || slotReportOpen) return 0;
     return 1;
@@ -3763,7 +3842,8 @@ bool LR608AudioProcessorEditor::dispatchShortcutKey (const juce::KeyPress& key,
             return true;
         }
     }
-    if(is("soundLayerFiles")){showFileMenu();return true;}
+    if(is("soundLayerFiles") || (forcedID == nullptr && chord == lr608::shortcuts::Chord{'F', lr608::shortcuts::alt | lr608::shortcuts::shift})){showFileMenu();return true;}
+    if(is("actionsMenu")){showMouseActions();return true;}
     if(is("saveSoundFile")){chooseSoundLayerFile(false,true);return true;}
     if(is("loadSoundFile")){chooseSoundLayerFile(false,false);return true;}
     if(is("saveLayerFile")){chooseSoundLayerFile(true,true);return true;}
@@ -3808,7 +3888,6 @@ bool LR608AudioProcessorEditor::dispatchShortcutKey (const juce::KeyPress& key,
     if(code==juce::KeyPress::escapeKey && !globalOpen)
         return false;
     const auto shift=key.getModifiers().isShiftDown();
-    if (!globalOpen && source==&editShortcuts && chord.mods==0 && (code==juce::KeyPress::returnKey || code==juce::KeyPress::spaceKey)) { openShortcutEditor(); return true; }
     if(globalOpen && code==juce::KeyPress::tabKey && !alt && !ctrl)
     {
         if(source==&parameterSelector)requestShortcutFocus(parameterValue);
@@ -3819,7 +3898,7 @@ bool LR608AudioProcessorEditor::dispatchShortcutKey (const juce::KeyPress& key,
     {
         if (source==&slotGridSelector)
         {
-            if(shift) requestShortcutFocus(editShortcuts);
+            if(shift) requestShortcutFocus(visibleCatalogIndices.empty() ? static_cast<juce::Component&>(parameterSelector) : static_cast<juce::Component&>(parameterValue));
             else requestShortcutFocus(parameterSelector);
             return true;
         }
@@ -3832,17 +3911,13 @@ bool LR608AudioProcessorEditor::dispatchShortcutKey (const juce::KeyPress& key,
         if(source==&parameterSelector)
         {
             if(shift) focusSlotColumn(selectedSlotColumn);
-            else requestShortcutFocus(visibleCatalogIndices.empty() ? static_cast<juce::Component&>(editShortcuts) : static_cast<juce::Component&>(parameterValue));
+            else if(visibleCatalogIndices.empty()) focusSlotColumn(selectedSlotColumn);
+            else requestShortcutFocus(parameterValue);
             return true;
         }
         if (source==&parameterValue || (source!=nullptr && parameterValue.isParentOf(source)))
         {
-            requestShortcutFocus(shift ? static_cast<juce::Component&>(parameterSelector) : static_cast<juce::Component&>(editShortcuts));
-            return true;
-        }
-        if (source==&editShortcuts)
-        {
-            if(shift) requestShortcutFocus(visibleCatalogIndices.empty() ? static_cast<juce::Component&>(parameterSelector) : static_cast<juce::Component&>(parameterValue));
+            if(shift) requestShortcutFocus(parameterSelector);
             else focusSlotColumn(selectedSlotColumn);
             return true;
         }

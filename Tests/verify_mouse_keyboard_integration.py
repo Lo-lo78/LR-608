@@ -37,7 +37,8 @@ assert 'mouseInteractionActive()\n        ||juce::Component::getCurrentlyModalCo
 restore=section(editor,'void LR608AudioProcessorEditor::restoreMouseGridFocus()', 'void LR608AudioProcessorEditor::restoreMenuFocus(')
 assert 'peer->isFocused()' in restore and '!knobGrid->isParentOf(focused)' in restore
 assert 'slotNameReturnFocus' in editor and 'slotNameReturnFocus' in header
-assert 'More actions (MIDI Note / Layers)' in editor
+assert 'menu.addSubMenu("Edit MIDI Note / Layers", layers, !globalOpen)' in editor
+assert 'if(is("actionsMenu")){showMouseActions();return true;}' in editor
 assert 'safe->copyMidiKey(false,note)' in editor and 'safe->pasteMidiKey(note)' in editor
 assert 'safe->clearCurrentMidiLayer(note)' in editor and 'safe->clearMidiKey(note)' in editor
 assert 'explicitNote<0 && !requireMidiKeyboardMode()' in editor

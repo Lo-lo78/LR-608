@@ -122,8 +122,11 @@ private:
     std::unique_ptr<juce::FileChooser> soundFileChooser;
     bool soundFileDialogOpen=false;
     void showFileMenu();
+    bool applyShortcutSettings(const lr608::shortcuts::Settings&);
+    void chooseShortcutFile(bool saving, const lr608::shortcuts::Settings&, bool fromEditor);
+    void changeShortcutState(int action);
     void resetSoundToBaseline();
-    void copyParameterValue();
+    void copyParameterValue(juce::Component* focus = nullptr);
     int selectedSlotMidiNote() const;
     void chooseSoundLayerFile(bool isLayer,bool saving);
     void importSoundLayerFile(const juce::File&,bool,int);
@@ -165,7 +168,6 @@ private:
     LR608ValueButton slotValue { "Value" }; // non-numeric value focus for Alt+D
     LR608ParameterComboBox parameterSelector;
     LR608ValueSlider parameterValue;
-    juce::TextButton editShortcuts { "Edit Shortcuts" };
     lr608::shortcuts::Settings shortcutSettings = lr608::shortcuts::Settings::load();
     lr608::shortcuts::EditorPanel shortcutEditor;
     juce::String activeThemeKey;
@@ -182,9 +184,8 @@ private:
     juce::TextButton previousPreset { "Previous preset" };
     juce::TextButton nextPreset { "Next preset" };
     juce::TextButton loadPreset { "Browser" };
-    juce::TextButton savePreset { "Save preset" };
+    juce::TextButton savePreset { "Save Preset" };
     juce::TextButton help { "Help" };
-    juce::TextButton aboutButton { "About" };
     LR608AboutTextEditor aboutInfo { "About LR-608" };
     juce::TextButton aboutProject { "Project" };
     juce::TextButton aboutContact { "Contact" };

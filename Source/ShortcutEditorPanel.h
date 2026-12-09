@@ -56,10 +56,14 @@ public:
         resetButton.onClick = [this] { resetSelected(); };
         resetAllButton.setDescription ("Reset every keyboard shortcut and clear all MIDI assignments");
         resetAllButton.onClick = [this] { pending.reset(); refresh(); report ("All shortcuts reset. Press OK to save or Cancel to discard."); };
+        saveFileButton.onClick = [this] { if (onFile) onFile(true, pending); };
+        loadFileButton.onClick = [this] { if (onFile) onFile(false, pending); };
+        toggleAllButton.onClick = [this] { pending.enabled = !pending.enabled; refresh(); report(pending.enabled ? "Shortcuts enabled. Press OK to save." : "Shortcuts disabled. Press OK to save."); };
+        clearAllButton.onClick = [this] { pending.clear(); refresh(); report("All assignments cleared. Press OK to save or Cancel to discard."); };
         okButton.onClick = [this] { if (onSave && onSave (pending)) { if (onClose) onClose(); } else report ("Could not save shortcuts"); };
         cancelButton.onClick = [this] { if (onClose) onClose(); };
-        for (auto* component : std::array<juce::Component*, 14> { &heading, &instructions, &list, &capture,
-                  &changeButton, &disableButton, &resetButton, &resetAllButton, &okButton, &cancelButton, &midiLearnButton, &midiClearButton, &midiModeButton, &midiConsumeButton })
+        for (auto* component : std::array<juce::Component*, 18> { &heading, &instructions, &list, &capture,
+                  &changeButton, &disableButton, &resetButton, &resetAllButton, &okButton, &cancelButton, &midiLearnButton, &midiClearButton, &midiModeButton, &midiConsumeButton, &saveFileButton, &loadFileButton, &toggleAllButton, &clearAllButton })
         {
             addAndMakeVisible (*component);
             component->addKeyListener (this);
@@ -74,6 +78,14 @@ public:
     std::function<bool (const Settings&)> onSave;
     std::function<void()> onClose;
     std::function<void()> onCaptureChanged;
+    std::function<void(bool, const Settings&)> onFile;
+    void fileFinished(const Settings* loaded, const juce::String& message, bool saving)
+    {
+        if (!isShowing()) return;
+        if (loaded != nullptr) { pending = *loaded; refresh(); }
+        focus(saving ? static_cast<juce::Component&>(saveFileButton) : static_cast<juce::Component&>(loadFileButton));
+        if (message.isNotEmpty()) report(message);
+    }
     bool isMidiLearning() const { return isShowing() && capturing; }
     void acceptMidi (midiCommands::Event event)
     {
@@ -109,11 +121,12 @@ public:
     void open (const Settings& settings)
     {
         pending = settings;
+        toggleAllButton.setButtonText(pending.enabled ? "Disable Shortcuts" : "Enable Shortcuts");
         capturing = false;
         midiOnly = false;
         nextLearnMode = midiCommands::trigger;
         capture.setVisible (false);
-        status.setText ("", juce::dontSendNotification);
+        status.setText (pending.enabled ? "" : "Shortcuts disabled. Alt+Shift+F remains available.", juce::dontSendNotification);
         list.updateContent();
         list.selectRow (0);
         updateCurrentRowAccessibility();
@@ -147,6 +160,10 @@ public:
         const auto buttonWidth = bottom.getWidth() / 6;
         for (auto* button : std::array<juce::TextButton*, 6> { &changeButton, &disableButton, &resetButton, &resetAllButton, &okButton, &cancelButton })
             button->setBounds (bottom.removeFromLeft (buttonWidth).reduced (3));
+        auto filesRow = r.removeFromBottom(34);
+        const int fileWidth = filesRow.getWidth()/4;
+        for (auto* button : { &saveFileButton, &loadFileButton, &toggleAllButton, &clearAllButton })
+            button->setBounds(filesRow.removeFromLeft(fileWidth).reduced(3));
         auto midiRow = r.removeFromBottom (34);
         const int midiWidth = midiRow.getWidth() / 4;
         for (auto* button : std::array<juce::TextButton*, 4> { &midiLearnButton, &midiClearButton, &midiModeButton, &midiConsumeButton })
@@ -167,8 +184,9 @@ private:
     int activeCount() const { return static_cast<int>(definitions.size()); }
     int selectedCommand() { return list.getSelectedRow(); }
     CaptureField capture;
+    juce::TextButton saveFileButton{"Save Shortcuts"}, loadFileButton{"Load Shortcuts"}, toggleAllButton{"Disable Shortcuts"}, clearAllButton{"Clear All Shortcuts"};
     juce::TextButton midiLearnButton {"MIDI Learn"}, midiClearButton {"Clear MIDI"}, midiModeButton {"MIDI Mode"}, midiConsumeButton {"Consume MIDI"};
-    juce::TextButton changeButton {"Change"}, disableButton {"Disable key"}, resetButton {"Reset key"}, resetAllButton {"Reset all"}, okButton {"OK"}, cancelButton {"Cancel"};
+    juce::TextButton changeButton {"Change"}, disableButton {"Disable key"}, resetButton {"Reset key"}, resetAllButton {"Reset All Shortcuts"}, okButton {"OK"}, cancelButton {"Cancel"};
     int getNumRows() override { return static_cast<int>(definitions.size()); }
     juce::String getNameForRow (int row) override { return commandName (row); }
     juce::String commandName (int row)
@@ -176,7 +194,7 @@ private:
         if (! juce::isPositiveAndBelow (row, static_cast<int> (definitions.size()))) return {};
         const auto& d = definitions[static_cast<size_t> (row)];
         const auto chord = pending.get (row);
-        return juce::String (d.name) + ", Keyboard: "
+        return juce::String (d.name) + (juce::String(d.id)=="soundLayerFiles" ? " (Alt+Shift+F always available)" : "") + ", Keyboard: "
             + (d.original == disabledChord && chord == disabledChord ? juce::String ("Unassigned") : name (chord))
             + ", MIDI: " + midiName (pending.getMidi (row));
     }
@@ -232,7 +250,7 @@ private:
         return true; // Consume the navigation key even at silent boundaries.
     }
     void returnKeyPressed (int) override { beginCapture(); }
-    void refresh() { list.updateContent(); updateCurrentRowAccessibility(); list.repaint(); }
+    void refresh() { toggleAllButton.setButtonText(pending.enabled ? "Disable Shortcuts" : "Enable Shortcuts"); list.updateContent(); updateCurrentRowAccessibility(); list.repaint(); }
     static void focus (juce::Component& target)
     {
         juce::AccessibilityHandler::clearCurrentlyFocusedHandler();
@@ -350,11 +368,12 @@ private:
         if (chord.code == K::escapeKey && chord.mods == 0) { if (onClose) onClose(); return true; }
         if (chord.code == K::tabKey && (chord.mods == 0 || chord.mods == shift))
         {
-            std::array<juce::Component*, 11> stops { &list, &changeButton, &disableButton, &resetButton, &resetAllButton, &midiLearnButton, &midiClearButton, &midiModeButton, &midiConsumeButton, &okButton, &cancelButton };
+            std::array<juce::Component*, 15> stops { &list, &changeButton, &disableButton, &resetButton, &resetAllButton, &midiLearnButton, &midiClearButton, &midiModeButton, &midiConsumeButton, &saveFileButton, &loadFileButton, &toggleAllButton, &clearAllButton, &okButton, &cancelButton };
             int current = 0;
             for (int i = 0; i < static_cast<int> (stops.size()); ++i)
                 if (stops[static_cast<size_t> (i)] == source || stops[static_cast<size_t> (i)]->isParentOf (source)) current = i;
-            const auto next = (current + (chord.mods == shift ? 10 : 1)) % 11;
+            const int count = static_cast<int>(stops.size());
+            const auto next = (current + (chord.mods == shift ? count - 1 : 1)) % count;
             focus (*stops[static_cast<size_t> (next)]);
             if (next == 0) announceSelectedRow();
             return true;

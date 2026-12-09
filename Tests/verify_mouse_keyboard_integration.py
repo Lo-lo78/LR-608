@@ -38,4 +38,7 @@ assert 'safe->clearCurrentMidiLayer(note)' in editor and 'safe->clearMidiKey(not
 assert 'explicitNote<0 && !requireMidiKeyboardMode()' in editor
 assert 'if(is("copy") || is("copyAlt")){copyMidiKey(false);return true;}' in editor
 assert 'return false; // let REAPER close the FX window' in editor
+# Tree traversal reassigns the cursor from getSubItem(), which returns the base type.
+folder_selection=section(editor,'void LR608AudioProcessorEditor::selectFolderInTree(', 'void LR608AudioProcessorEditor::navigatePresetFolder(')
+assert 'juce::TreeViewItem* item = presetFolderTreeRoot.get();' in folder_selection
 print('PASS TEST40.3: source guards for shared selection, mouse focus, menu context, gesture routing and accessible layer actions')

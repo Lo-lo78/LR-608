@@ -2929,7 +2929,7 @@ void LR608AudioProcessorEditor::refreshFolderTree()
 
 void LR608AudioProcessorEditor::selectFolderInTree(const juce::File& folder)
 {
-    auto* item = presetFolderTreeRoot.get();
+    juce::TreeViewItem* item = presetFolderTreeRoot.get();
     if (item == nullptr)
         return;
 

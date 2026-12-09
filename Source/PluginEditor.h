@@ -6,6 +6,7 @@
 #include <functional>
 #include <utility>
 #include "PluginProcessor.h"
+#include "MouseUI.h"
 #include "IncrementalParameterSearch.h"
 #include "ParameterKeyboardTheme.h"
 #include "EngineThemePreferences.h"
@@ -90,17 +91,62 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void focusGained (FocusChangeType) override;
+    void mouseDown(const juce::MouseEvent&) override;
     void globalFocusChanged (juce::Component*) override;
     void visibilityChanged() override;
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
 private:
     struct SlotReportModel;
+    class PresetFolderTreeItem;
+    class DesignSurface final : public juce::Component
+    {
+    public:
+        std::function<void(juce::Graphics&)> draw;
+        void paint(juce::Graphics& g) override { if(draw)draw(g); }
+        std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override { return createIgnoredAccessibilityHandler(*this); }
+    };
+    DesignSurface designSurface;
+    void paintDesign(juce::Graphics&);
+    float requestedUiZoom=1.0f;
+    juce::TextButton zoom50{"50%"},zoom75{"75%"},zoom100{"100%"},zoom125{"125%"};
+    void applyZoom(float);
+    void refreshZoomButtons(float);
+    juce::TreeView presetFolderTree { "Preset folders" };
+    std::unique_ptr<PresetFolderTreeItem> presetFolderTreeRoot;
+    void refreshFolderTree();
+    void selectFolderInTree(const juce::File&);
+    void navigatePresetFolder(const juce::File&);
+    juce::TextButton mouseFiles{"Sound / Layer"}, mouseResetSound{"Reset Sound"};
+    std::unique_ptr<juce::FileChooser> soundFileChooser;
+    bool soundFileDialogOpen=false;
+    void showFileMenu();
+    void resetSoundToBaseline();
+    void copyParameterValue();
+    int selectedSlotMidiNote() const;
+    void chooseSoundLayerFile(bool isLayer,bool saving);
+    void importSoundLayerFile(const juce::File&,bool,int);
+
     struct SlotReportEntry { juce::String text; int destinationSlot=-1; };
     LR608AudioProcessor& processor;
     std::unique_ptr<juce::LookAndFeel_V4> visualLookAndFeel;
     std::unique_ptr<juce::LookAndFeel_V4> shortcutLookAndFeel;
     std::unique_ptr<juce::LookAndFeel_V4> helpMenuLookAndFeel;
+    std::unique_ptr<lr608::ui::KnobGrid> knobGrid;
+    juce::TextButton mouseSound { "Sound" }, mouseFx { "FX" }, mouseGlobal { "Global" };
+    juce::TextButton mouseAudition { "Audition" }, mouseRename { "Rename" };
+    juce::TextButton mousePresets { "Presets" }, mouseSave { "Save kit" }, mouseActions { "Actions" };
+    juce::String mouseGridContext;
+    bool mouseParameterSelecting = false;
+    bool parameterAttachmentChanging = false;
+    bool mousePopupOpen = false;
+    void restoreMenuFocus(juce::Component*);
+    void refreshMouseGrid();
+    void selectMouseParameter(const juce::String&);
+    void restoreMouseGridFocus();
+    bool mouseInteractionActive() const;
+    void refreshMouseMode();
+    void showMouseActions();
     juce::Label title;
     juce::Label status;
     juce::ComboBox pageSelector;
@@ -201,7 +247,7 @@ private:
     unsigned focusAnnouncementSerial = 0;
     void announceGridEntry();
     juce::Component& mainFocusFallback();
-    juce::Component::SafePointer<juce::Component> presetSaveReturnFocus, shortcutReturnFocus;
+    juce::Component::SafePointer<juce::Component> presetSaveReturnFocus, shortcutReturnFocus, slotNameReturnFocus;
     int presetDeleteRow=0;
     int stepWidthIndex = 0;
     int selectedSlot = 0;
@@ -272,10 +318,10 @@ private:
     void changeValue (int direction, bool pageStep);
     void setValueBoundary (bool maximum);
     void focusValueAndAnnounce();
-    void copyMidiKey(bool cut);
-    void pasteMidiKey();
-    void clearCurrentMidiLayer();
-    void clearMidiKey();
+    void copyMidiKey(bool cut, int explicitNote = -1);
+    void pasteMidiKey(int explicitNote = -1);
+    void clearCurrentMidiLayer(int explicitNote = -1);
+    void clearMidiKey(int explicitNote = -1);
     void toggleMidiKeyboardMode();
     bool requireMidiKeyboardMode();
     void changePreset (int direction);

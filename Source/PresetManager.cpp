@@ -32,8 +32,8 @@ int descriptorIndex(juce::String key)
 
 PresetManager::PresetManager(juce::AudioProcessorValueTreeState&s,juce::File suppliedRoot):state(s),root(suppliedRoot==juce::File()?juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("LR-608"):std::move(suppliedRoot)){}
 
-void PresetManager::setStateCallbacks(std::function<juce::ValueTree()>capture,std::function<void(const juce::ValueTree&)>restore,std::function<void()>legacy)
-{captureState=std::move(capture);restoreState=std::move(restore);importLegacy=std::move(legacy);}
+void PresetManager::setStateCallbacks(std::function<juce::ValueTree()>capture,std::function<void(const juce::ValueTree&)>restore,std::function<void()>legacy,std::function<void()>committed)
+{captureState=std::move(capture);restoreState=std::move(restore);importLegacy=std::move(legacy);presetCommitted=std::move(committed);}
 
 juce::Result PresetManager::ensureLibraryExists()
 {
@@ -73,7 +73,7 @@ juce::Result PresetManager::savePreset(const juce::String&requested,const juce::
 {
     if(const auto r=ensureLibraryExists();r.failed())return r;if(!captureState)return juce::Result::fail("Complete preset state is unavailable");
     const auto targetDirectory=isInsideLibrary(directory)&&directory.isDirectory()?directory:root;auto name=requested.trim();if(name.endsWithIgnoreCase(presetExtension))name=name.dropLastCharacters(6).trim();else if(name.endsWithIgnoreCase(".txt"))name=name.dropLastCharacters(4).trim();name=juce::File::createLegalFileName(name);if(name.isEmpty()||name=="."||name=="..")return juce::Result::fail("Enter a valid preset name");
-    saved=targetDirectory.getChildFile(name+presetExtension);if(!isInsideLibrary(saved))return juce::Result::fail("The preset must remain inside the LR-608 folder");if(saved.existsAsFile()&&!overwrite)return juce::Result::fail("A preset with this name already exists");const auto complete=captureState();if(!complete.isValid())return juce::Result::fail("Complete preset state is unavailable");if(!saved.replaceWithText(serialiseCompletePreset(name,complete)))return juce::Result::fail("The preset could not be written");rememberCurrentPreset(saved);return juce::Result::ok();
+    saved=targetDirectory.getChildFile(name+presetExtension);if(!isInsideLibrary(saved))return juce::Result::fail("The preset must remain inside the LR-608 folder");if(saved.existsAsFile()&&!overwrite)return juce::Result::fail("A preset with this name already exists");const auto complete=captureState();if(!complete.isValid())return juce::Result::fail("Complete preset state is unavailable");if(!saved.replaceWithText(serialiseCompletePreset(name,complete)))return juce::Result::fail("The preset could not be written");rememberCurrentPreset(saved);if(presetCommitted)presetCommitted();return juce::Result::ok();
 }
 
 juce::Result PresetManager::deletePreset(const juce::File&file)
@@ -93,7 +93,7 @@ juce::Result PresetManager::applyParsed(const ParsedPreset&parsed)
 }
 juce::Result PresetManager::loadPreset(const juce::File&file,juce::String&name,int&number)
 {
-    if(const auto r=ensureLibraryExists();r.failed())return r;if(!isValidPresetFile(file))return juce::Result::fail("This is not a valid LR-608 preset");ParsedPreset parsed;if(!parseTextPreset(file.loadFileAsString(),parsed))return juce::Result::fail("This is not a valid LR-608 preset");if(const auto r=applyParsed(parsed);r.failed())return r;rememberCurrentPreset(file);name=nameWithoutExtension(file);const auto files=allPresetFiles();const auto found=std::find(files.begin(),files.end(),file);number=found==files.end()?0:int(std::distance(files.begin(),found))+1;return juce::Result::ok();
+    if(const auto r=ensureLibraryExists();r.failed())return r;if(!isValidPresetFile(file))return juce::Result::fail("This is not a valid LR-608 preset");ParsedPreset parsed;if(!parseTextPreset(file.loadFileAsString(),parsed))return juce::Result::fail("This is not a valid LR-608 preset");if(const auto r=applyParsed(parsed);r.failed())return r;rememberCurrentPreset(file);if(presetCommitted)presetCommitted();name=nameWithoutExtension(file);const auto files=allPresetFiles();const auto found=std::find(files.begin(),files.end(),file);number=found==files.end()?0:int(std::distance(files.begin(),found))+1;return juce::Result::ok();
 }
 juce::Result PresetManager::loadRelativePreset(int direction,juce::String&name,int&number)
 {
@@ -102,7 +102,7 @@ juce::Result PresetManager::loadRelativePreset(int direction,juce::String&name,i
 PresetManager::PatchSnapshot PresetManager::capturePatchSnapshot()const{PatchSnapshot s;if(captureState)s.completeState=captureState();s.hadCurrentPreset=state.state.hasProperty(currentPresetProperty);s.currentPresetRelativePath=state.state.getProperty(currentPresetProperty).toString();return s;}
 void PresetManager::restorePatchSnapshot(const PatchSnapshot&s){if(!s.isValid()||!restoreState)return;restoreState(s.completeState);if(s.hadCurrentPreset)state.state.setProperty(currentPresetProperty,s.currentPresetRelativePath,nullptr);else state.state.removeProperty(currentPresetProperty,nullptr);}
 juce::Result PresetManager::previewPreset(const juce::File&file){if(!isValidPresetFile(file))return juce::Result::fail("This is not a valid LR-608 preset");ParsedPreset p;if(!parseTextPreset(file.loadFileAsString(),p))return juce::Result::fail("This is not a valid LR-608 preset");return applyParsed(p);}
-juce::Result PresetManager::commitPresetPreview(const juce::File&file){if(!isValidPresetFile(file))return juce::Result::fail("This is not a valid LR-608 preset");rememberCurrentPreset(file);return juce::Result::ok();}
+juce::Result PresetManager::commitPresetPreview(const juce::File&file){if(!isValidPresetFile(file))return juce::Result::fail("This is not a valid LR-608 preset");rememberCurrentPreset(file);if(presetCommitted)presetCommitted();return juce::Result::ok();}
 
 std::vector<PresetManager::ParsedPreset> PresetManager::parseReaperLibrary(const juce::String&text)
 {

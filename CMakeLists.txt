@@ -44,6 +44,9 @@ target_sources(LR608 PRIVATE
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
+    Source/MouseUI.cpp
+    Source/MouseUI.h
+    Source/MousePageLayout.h
     Source/IncrementalParameterSearch.h
     Source/ParameterSearchKey.h
     Source/SlotGridNavigation.h

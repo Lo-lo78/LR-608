@@ -29,6 +29,10 @@ jobs:
         shell: powershell
         run: python Tests/verify_keyboard_shortcuts_integration.py
 
+      - name: Verify mouse and keyboard integration
+        shell: powershell
+        run: python Tests/verify_mouse_keyboard_integration.py
+
       - name: Build and test
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File Tools/build-windows.ps1

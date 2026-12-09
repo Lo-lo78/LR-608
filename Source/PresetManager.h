@@ -21,7 +21,8 @@ public:
     explicit PresetManager (juce::AudioProcessorValueTreeState&, juce::File root = {});
     void setStateCallbacks (std::function<juce::ValueTree()> capture,
                             std::function<void(const juce::ValueTree&)> restore,
-                            std::function<void()> importLegacyKit);
+                            std::function<void()> importLegacyKit,
+                            std::function<void()> committed = {});
     juce::Result ensureLibraryExists();
     juce::Result loadFactoryInit();
     juce::File getLibraryRoot() const { return root; }
@@ -51,7 +52,7 @@ private:
     juce::File root;
     std::function<juce::ValueTree()> captureState;
     std::function<void(const juce::ValueTree&)> restoreState;
-    std::function<void()> importLegacy;
+    std::function<void()> importLegacy, presetCommitted;
     static std::vector<ParsedPreset> parseReaperLibrary (const juce::String&);
     static bool parseTextPreset (const juce::String&, ParsedPreset&);
     static juce::String serialiseLegacyPreset (const juce::String&, const std::vector<float>&);

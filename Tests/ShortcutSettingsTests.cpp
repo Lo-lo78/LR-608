@@ -10,7 +10,7 @@ static int testShortcutSettings()
     const auto theme = indexOf ("theme");
     const auto grid = indexOf ("grid");
     const auto defaultTheme = settings.get (theme);
-    check (definitions.size() == 44);
+    check (definitions.size() == 51);
     check (settings.get ("copy") == Chord {'C', ctrl});
     check (settings.get ("paste") == Chord {'V', ctrl});
     check (settings.assigned ({'K', alt}) < 0);
@@ -94,6 +94,15 @@ static int testShortcutSettings()
     check(settings.matches("soundFx", {'E', alt | shift}));
     check(!settings.matches("soundFx", {'F', alt}));
     check(settings.change(indexOf("clear"), {K::backspaceKey, 0}).isNotEmpty());
+    // An old configuration might already use the newly introduced default.
+    juce::XmlElement oldSettings("SHORTCUTS");
+    auto* oldKey=oldSettings.createNewChildElement("KEY");
+    oldKey->setAttribute("id","grid");oldKey->setAttribute("code",int('F'));oldKey->setAttribute("mods",alt|shift);
+    check(file.replaceWithText(oldSettings.toString()));
+    const auto migrated=Settings::load(file);
+    check(migrated.get("grid")==Chord{'F',alt|shift});
+    check(migrated.get("soundLayerFiles")==disabledChord);
+    file.deleteFile();
     const auto themes = juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile("lr608-themes-test", ".xml");
     using namespace lr608::engineTheme;
     check(!load("Kick 808/Sound", themes));

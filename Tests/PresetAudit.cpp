@@ -29,6 +29,58 @@ int main (int argc, char** argv)
     // is normally heap-allocated by the host.
     auto processorStorage = std::make_unique<LR608AudioProcessor> (root);
     auto& processor = *processorStorage;
+    // TEST40.1: contributed Level curve is a real automatable APVTS parameter.
+    // Kick Level range is 0..30, midpoint of host automation must yield 6.
+    const auto* kickLevel = processor.parameters.getParameter("slider011");
+    const auto* masterVolume = processor.parameters.getParameter("slider256");
+    const auto* volumeDepth = processor.parameters.getParameter("slotEnvVolumeDepth");
+    if (kickLevel == nullptr || masterVolume == nullptr || volumeDepth == nullptr
+        || !kickLevel->isAutomatable() || !masterVolume->isAutomatable() || !volumeDepth->isAutomatable()
+        || std::abs(kickLevel->convertFrom0to1(0.5f) - 6.0f) > 0.02f
+        || std::abs(kickLevel->convertTo0to1(6.0f) - 0.5f) > 0.001f
+        || std::abs(masterVolume->convertFrom0to1(0.5f) + 60.0f) > 0.11f
+        || std::abs(volumeDepth->convertFrom0to1(0.5f)) > 0.011f)
+    {
+        std::cerr << "TEST40.1 Level/Volume automation curve regression\n";
+        return EXIT_FAILURE;
+    }
+
+    // TEST40.2: file roundtrip and baseline survive host save and cancelled preview.
+    {
+        const auto filesRoot=root.getChildFile("sound-layer-test-"+juce::Uuid().toString());
+        auto test=std::make_unique<LR608AudioProcessor>(filesRoot);
+        const auto set=[&](const juce::String& id,float value){auto* p=test->parameters.getParameter(id);p->setValueNotifyingHost(p->convertTo0to1(value));};
+        const auto value=[&](const juce::String& id){return test->parameters.getRawParameterValue(id)->load();};
+        const auto near=[](float a,float b){return std::abs(a-b)<0.02f;};
+        const auto check=[&](bool ok,const char* msg){if(!ok)std::cerr<<"TEST40.2: "<<msg<<'\n';return ok;};
+        for(int i=0;i<lr608::slotCount;++i)test->clearSlot(i);
+        test->setSlotEngine(0,0);set(lr608::slotNoteId(0),60);test->loadSlotToProxy(0);set("slider011",7.0f);test->setSlotName(0,"Test Kick");
+        juce::File baselineFile;
+        if(!check(test->presetManager.savePreset("Original",filesRoot,baselineFile).wasOk(),"save original kit"))return EXIT_FAILURE;
+        set("slider011",13.0f);test->setSlotOutput(0,4);set(lr608::slotChokeTriggerId(0),30);set(lr608::slotRollDivisionId(0),2);
+        const auto prior=test->presetManager.capturePatchSnapshot();
+        if(!check(test->presetManager.previewPreset(filesRoot.getChildFile("Factory").getChildFile("001 - Init.LR608")).wasOk(),"preview init"))return EXIT_FAILURE;
+        test->presetManager.restorePatchSnapshot(prior);
+        test->loadSlotToProxy(0);
+        juce::MemoryBlock state;test->getStateInformation(state);test->setStateInformation(state.getData(),int(state.getSize()));test->loadSlotToProxy(0);
+        if(!check(near(value("slider011"),13.0f),"host kept edited sound"))return EXIT_FAILURE;
+        if(!check(test->resetSlotSoundToBaseline(0).wasOk()&&near(value("slider011"),7.0f)&&test->getSlotOutput(0)==4&&near(value(lr608::slotNoteId(0)),60)&&near(value(lr608::slotChokeTriggerId(0)),30)&&near(value(lr608::slotRollDivisionId(0)),2),"reset baseline without touching slot routing or roll"))return EXIT_FAILURE;
+        const auto sound=test->copySlotSoundToText(0,test->getSlotName(0));
+        test->setSlotEngine(1,2);test->setSlotOutput(1,8);set(lr608::slotNoteId(1),62);set(lr608::slotRollDivisionId(1),3);
+        juce::String name;
+        if(!check(!sound.isEmpty()&&test->pasteSlotSoundFromText(1,sound,name).wasOk()&&name=="Test Kick"&&test->getSlotName(1)==name&&test->getSlotOutput(1)==8&&near(value(lr608::slotNoteId(1)),62)&&near(value(lr608::slotRollDivisionId(1)),3),"sound import preserves destination settings"))return EXIT_FAILURE;
+        test->loadSlotToProxy(1);
+        if(!check(near(value("slider011"),7.0f)&&test->pasteSlotSoundFromText(1,"Invalid file",name).failed()&&near(value("slider011"),7.0f),"sound roundtrip and invalid-file safety"))return EXIT_FAILURE;
+        int count=0;const auto layerText=test->copyMidiKeyToText(60,false,count,true);
+        if(!check(count==1&&test->pasteMidiKeyFromText(64,layerText,count,true).wasOk()&&count==1,"layer roundtrip"))return EXIT_FAILURE;
+        const auto layer=test->findFirstSlotForMidiNote(64);
+        if(!check(layer>=0&&test->getSlotName(layer)=="Test Kick"&&test->getSlotOutput(layer)==4&&near(value(lr608::slotRollDivisionId(layer)),2),"layer name, routing, roll"))return EXIT_FAILURE;
+        // Destination already has eight layers: fail without partial import.
+        for(int i=20;i<28;++i){test->setSlotEngine(i,0);set(lr608::slotNoteId(i),65);}
+        if(!check(test->pasteMidiKeyFromText(65,layerText,count,true).failed()&&count==0&&test->getActiveSlotCountForMidiNote(65)==8,"eight-layer limit"))return EXIT_FAILURE;
+        test.reset();filesRoot.deleteRecursively();
+    }
+
     const auto factoryEntries=processor.presetManager.listDirectory(root.getChildFile("Factory"));
     if(factoryEntries.empty()||factoryEntries.front().isDirectory||factoryEntries.front().name!="Init")
     {std::cerr<<"Init is not the first Factory browser preset\n";return EXIT_FAILURE;}

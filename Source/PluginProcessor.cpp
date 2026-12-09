@@ -346,7 +346,8 @@ LR608AudioProcessor::LR608AudioProcessor (juce::File presetRoot)
     initialiseSlotArchitecture();
     presetManager.setStateCallbacks([this]{return capturePresetState();},
                                     [this](const auto&state){restorePresetState(state);},
-                                    [this]{importLegacyPresetAsKit();});
+                                    [this]{importLegacyPresetAsKit();},
+                                    [this]{capturePresetSoundBaseline();});
     presetManager.loadFactoryInit();
     refreshSlotTriggerCache();
     for(const auto& descriptor:lr608::generated::parameters)parameters.addParameterListener(descriptor.id,this);
@@ -491,7 +492,134 @@ bool LR608AudioProcessor::pasteSlotSound(int slot,const SlotSoundSnapshot&snapsh
     return true;
 }
 
-juce::String LR608AudioProcessor::copyMidiKeyToText(int note,bool cut,int&layerCount)
+juce::String LR608AudioProcessor::copySlotSoundToText(int slot,const juce::String&soundName)
+{
+    const auto snapshot=copySlotSound(slot);
+    if(!snapshot.isValid()||!juce::isPositiveAndBelow(snapshot.engine,lr608::offEngineIndex))return {};
+    juce::ValueTree root("LR608Sound");
+    root.setProperty("version",1,nullptr);
+    root.setProperty("engineArchitectureVersion",slotEngineArchitectureVersion,nullptr);
+    root.setProperty("name",soundName,nullptr);
+    root.setProperty("engine",snapshot.engine,nullptr);
+    for(int parameter=0;parameter<lr608::slotParameterValueCount;++parameter)
+        root.setProperty(juce::Identifier("p"+juce::String(parameter)),snapshot.values[std::size_t(parameter)],nullptr);
+    auto xml=root.createXml();
+    if(xml==nullptr)return {};
+    return "LR-608 SOUND FILE 1\n"+xml->toString();
+}
+
+juce::Result LR608AudioProcessor::pasteSlotSoundFromText(int slot,const juce::String&text,juce::String&soundName)
+{
+    soundName.clear();
+    if(!juce::isPositiveAndBelow(slot,lr608::slotCount))return juce::Result::fail("Invalid destination Slot");
+    constexpr auto header="LR-608 SOUND FILE 1\n";
+    if(!text.startsWith(header))return juce::Result::fail("The file is not an LR-608 sound");
+    auto xml=juce::XmlDocument::parse(text.substring(int(std::char_traits<char>::length(header))));
+    if(xml==nullptr)return juce::Result::fail("Invalid LR-608 sound file");
+    const auto root=juce::ValueTree::fromXml(*xml);
+    if(!root.hasType("LR608Sound")||int(root.getProperty("version",0))!=1)
+        return juce::Result::fail("Unsupported LR-608 sound file");
+    auto engine=int(root.getProperty("engine",-1));
+    const auto architecture=int(root.getProperty("engineArchitectureVersion",0));
+    if(architecture==2)engine=migrateVersion3EngineIndex(migrateVersion2EngineIndex(engine));
+    else if(architecture==3)engine=migrateVersion3EngineIndex(engine);
+    if(!juce::isPositiveAndBelow(engine,lr608::offEngineIndex))
+        return juce::Result::fail("Invalid sound engine in the file");
+    SlotSoundSnapshot snapshot;snapshot.engine=engine;
+    // Validate the complete file before touching the Slot: a bad file must
+    // never leave the sound half loaded.
+    for(int parameter=0;parameter<lr608::slotParameterValueCount;++parameter)
+    {
+        const auto id=juce::Identifier("p"+juce::String(parameter));
+        if(!root.hasProperty(id))
+        {
+            if(parameter>=lr608::slotVoiceOverlapParameterIndex)
+            {
+                snapshot.values[std::size_t(parameter)]=float(lr608::generated::parameters[parameter].defaultValue);
+                continue;
+            }
+            return juce::Result::fail("Incomplete LR-608 sound file");
+        }
+        const auto raw=root.getProperty(id);
+        if(!raw.toString().containsOnly("0123456789+-.eE") || raw.toString().isEmpty())return juce::Result::fail("Invalid LR-608 sound value");
+        const auto value=float(raw);
+        if(!std::isfinite(value))return juce::Result::fail("Invalid LR-608 sound value");
+        const auto& descriptor=lr608::generated::parameters[parameter];
+        snapshot.values[std::size_t(parameter)]=juce::jlimit(float(descriptor.minimum),float(descriptor.maximum),value);
+    }
+    const auto note=juce::roundToInt(parameters.getRawParameterValue(lr608::slotNoteId(slot))->load());
+    const auto wasAllocated=isSlotLayerAllocated(slot);
+    const auto wasReserved=isSlotReservedLayer(slot);
+    if(!wasAllocated&&getActiveSlotCountForMidiNote(note,slot)>=lr608::maxMidiNoteLayers)
+        return juce::Result::fail("MIDI Note "+juce::String(note)+" already has 8 layers");
+    const auto rememberedGrid=slotGrid[slot].load();
+    setSlotEngine(slot,snapshot.engine);
+    slotGrid[slot].store(rememberedGrid);
+    if(!wasAllocated&&!wasReserved)appendLayerOrder(slot);
+    for(int parameter=0;parameter<lr608::slotParameterValueCount;++parameter)
+        slotValues[slot][parameter].store(snapshot.values[std::size_t(parameter)]);
+    if(currentProxySlot.load()==slot)loadSlotToProxy(slot);
+    refreshSlotTriggerCache();
+    soundName=root.getProperty("name").toString();
+    setSlotName(slot,soundName);
+    return juce::Result::ok();
+}
+
+void LR608AudioProcessor::capturePresetSoundBaseline()
+{
+    juce::ValueTree next("PresetSoundBaseline");
+    for(int slot=0;slot<lr608::slotCount;++slot)
+    {
+        const auto snapshot=copySlotSound(slot);
+        if(!juce::isPositiveAndBelow(snapshot.engine,lr608::offEngineIndex))continue;
+        juce::ValueTree sound("Sound");
+        sound.setProperty("slot",slot,nullptr);
+        sound.setProperty("engine",snapshot.engine,nullptr);
+        for(int p=0;p<lr608::slotParameterValueCount;++p)
+            sound.setProperty(juce::Identifier("p"+juce::String(p)),snapshot.values[std::size_t(p)],nullptr);
+        next.addChild(sound,-1,nullptr);
+    }
+    const juce::ScopedLock lock(baselineLock);
+    presetSoundBaseline=next;
+}
+
+juce::Result LR608AudioProcessor::resetSlotSoundToBaseline(int slot)
+{
+    if(!juce::isPositiveAndBelow(slot,lr608::slotCount))return juce::Result::fail("Invalid Slot");
+    juce::ValueTree sound;
+    { const juce::ScopedLock lock(baselineLock);
+      for(int child=0;child<presetSoundBaseline.getNumChildren();++child)
+      {
+          auto candidate=presetSoundBaseline.getChild(child);
+          if(int(candidate.getProperty("slot",-1))==slot){sound=candidate;break;}
+      }
+    }
+    if(!sound.isValid())return juce::Result::fail("No original preset sound for this Slot");
+    const auto engine=int(sound.getProperty("engine",-1));
+    if(!juce::isPositiveAndBelow(engine,lr608::offEngineIndex))return juce::Result::fail("No original preset sound for this Slot");
+    const auto note=juce::roundToInt(parameters.getRawParameterValue(lr608::slotNoteId(slot))->load());
+    const auto wasAllocated=isSlotLayerAllocated(slot);
+    if(!wasAllocated&&getActiveSlotCountForMidiNote(note,slot)>=lr608::maxMidiNoteLayers)
+        return juce::Result::fail("Destination MIDI Note already has 8 layers");
+    SlotSoundSnapshot snapshot; snapshot.engine=engine;
+    for(int p=0;p<lr608::slotParameterValueCount;++p)
+    {
+        const auto id=juce::Identifier("p"+juce::String(p));
+        if(!sound.hasProperty(id))return juce::Result::fail("Incomplete original preset sound");
+        const auto value=float(sound.getProperty(id));
+        if(!std::isfinite(value))return juce::Result::fail("Invalid original preset sound");
+        snapshot.values[std::size_t(p)]=value;
+    }
+    const auto grid=slotGrid[slot].load();
+    setSlotEngine(slot,engine);slotGrid[slot].store(grid);
+    if(!wasAllocated)appendLayerOrder(slot);
+    for(int p=0;p<lr608::slotParameterValueCount;++p)slotValues[slot][p].store(snapshot.values[std::size_t(p)]);
+    if(currentProxySlot.load()==slot)loadSlotToProxy(slot);
+    refreshSlotTriggerCache();
+    return juce::Result::ok();
+}
+
+juce::String LR608AudioProcessor::copyMidiKeyToText(int note,bool cut,int&layerCount,bool includeFileMetadata)
 {
     layerCount=0;
     if(!juce::isPositiveAndBelow(note,128))return {};
@@ -508,6 +636,13 @@ juce::String LR608AudioProcessor::copyMidiKeyToText(int note,bool cut,int&layerC
         layer.setProperty("chokeTrigger",juce::roundToInt(parameters.getRawParameterValue(lr608::slotChokeTriggerId(slot))->load()),nullptr);
         layer.setProperty("chokeTarget",juce::roundToInt(parameters.getRawParameterValue(lr608::slotChokeTargetId(slot))->load()),nullptr);
         for(int p=0;p<lr608::slotParameterValueCount;++p)layer.setProperty(juce::Identifier("p"+juce::String(p)),slotValues[slot][p].load(),nullptr);
+        if(includeFileMetadata)
+        {
+            layer.setProperty("name",getSlotName(slot),nullptr);
+            layer.setProperty("rollDivision",parameters.getRawParameterValue(lr608::slotRollDivisionId(slot))->load(),nullptr);
+            layer.setProperty("rollShuffle",parameters.getRawParameterValue(lr608::slotRollShuffleId(slot))->load(),nullptr);
+            layer.setProperty("rollReduction",parameters.getRawParameterValue(lr608::slotRollReductionId(slot))->load(),nullptr);
+        }
         root.addChild(layer,-1,nullptr);sourceSlots.push_back(slot);
     }
     layerCount=int(sourceSlots.size());
@@ -518,7 +653,7 @@ juce::String LR608AudioProcessor::copyMidiKeyToText(int note,bool cut,int&layerC
     return text;
 }
 
-juce::Result LR608AudioProcessor::pasteMidiKeyFromText(int note,const juce::String&text,int&layerCount)
+juce::Result LR608AudioProcessor::pasteMidiKeyFromText(int note,const juce::String&text,int&layerCount,bool fromFile)
 {
     layerCount=0;
     if(!juce::isPositiveAndBelow(note,128))return juce::Result::fail("Press a destination MIDI key first");
@@ -583,6 +718,22 @@ juce::Result LR608AudioProcessor::pasteMidiKeyFromText(int note,const juce::Stri
                 layer.sound.values[std::size_t(p)]=value;
             }
         }
+        if(fromFile||node.hasProperty("name"))
+        {
+            layer.hasFileMetadata=true;layer.name=node.getProperty("name").toString();
+            layer.rollDivision=float(node.getProperty("rollDivision",0));
+            layer.rollShuffle=float(node.getProperty("rollShuffle",0));
+            layer.rollReduction=float(node.getProperty("rollReduction",1.2));
+            if(!std::isfinite(layer.rollDivision)||!std::isfinite(layer.rollShuffle)||!std::isfinite(layer.rollReduction))return juce::Result::fail("Invalid LR-608 roll values");
+        }
+        if(fromFile)
+            for(int p=0;p<lr608::slotParameterValueCount;++p)
+            {
+                const auto& d=lr608::generated::parameters[p];
+                auto& value=layer.sound.values[std::size_t(p)];
+                if(!std::isfinite(value))return juce::Result::fail("Invalid LR-608 layer value");
+                value=juce::jlimit(float(d.minimum),float(d.maximum),value);
+            }
         layers.push_back(layer);
     }
     const auto existingLayers=getActiveSlotCountForMidiNote(note);
@@ -615,6 +766,12 @@ juce::Result LR608AudioProcessor::pasteMidiKeyFromText(int note,const juce::Stri
         if(!wasReserved)appendLayerOrder(slot);
         for(int p=0;p<lr608::slotParameterValueCount;++p)slotValues[slot][p].store(layer.sound.values[std::size_t(p)]);
         setSlotOutput(slot,layer.output);setPlain(lr608::slotNoteId(slot),note);setPlain(lr608::slotChokeTriggerId(slot),layer.chokeTrigger);setPlain(lr608::slotChokeTargetId(slot),layer.chokeTarget);
+        if(layer.hasFileMetadata)
+        {
+            setSlotName(slot,layer.name);
+            const auto setRoll=[this](const juce::String& id,float value){if(auto* p=parameters.getParameter(id))p->setValueNotifyingHost(p->convertTo0to1(p->getNormalisableRange().snapToLegalValue(juce::jlimit(p->getNormalisableRange().start,p->getNormalisableRange().end,value))));};
+            setRoll(lr608::slotRollDivisionId(slot),layer.rollDivision);setRoll(lr608::slotRollShuffleId(slot),layer.rollShuffle);setRoll(lr608::slotRollReductionId(slot),layer.rollReduction);
+        }
         if(currentProxySlot.load()==slot)loadSlotToProxy(slot);
     }
     layerCount=int(layers.size());return juce::Result::ok();
@@ -1440,6 +1597,7 @@ void LR608AudioProcessor::getStateInformation (juce::MemoryBlock& destination)
     auto state = parameters.copyState();
     state.setProperty ("stateFormat", 1, nullptr);
     state.setProperty ("slotEngineArchitectureVersion", slotEngineArchitectureVersion, nullptr);
+    { const juce::ScopedLock lock(baselineLock); state.addChild(presetSoundBaseline.createCopy(),-1,nullptr); }
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destination);
 }
@@ -1449,7 +1607,10 @@ void LR608AudioProcessor::setStateInformation (const void* data, int size)
     if (auto xml = getXmlFromBinary (data, size))
         if (xml->hasTagName (parameters.state.getType()))
         {
-            parameters.replaceState (migrateSlotEngineArchitecture (juce::ValueTree::fromXml (*xml)));
+            auto restored=migrateSlotEngineArchitecture(juce::ValueTree::fromXml(*xml));
+            auto savedBaseline=restored.getChildWithName("PresetSoundBaseline");
+            if(savedBaseline.isValid())restored.removeChild(savedBaseline,nullptr);
+            parameters.replaceState(restored);
             kickEngineBanks.resetFromCurrentState();
             snareEngineBanks.resetFromCurrentState();
             clapRimEngineBanks.resetFromCurrentState();
@@ -1459,6 +1620,8 @@ void LR608AudioProcessor::setStateInformation (const void* data, int size)
             cowbellEngineBanks.resetFromCurrentState();
             zapEngineBanks.resetFromCurrentState();
             restoreSlotStates();
+            if(savedBaseline.isValid()) { const juce::ScopedLock lock(baselineLock); presetSoundBaseline=savedBaseline; }
+            else capturePresetSoundBaseline(); // older host state has no historical baseline
         }
 }
 

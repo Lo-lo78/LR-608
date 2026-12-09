@@ -36,7 +36,7 @@ class LR608AudioProcessor final : public juce::AudioProcessor,
 {
 public:
     struct SlotSoundSnapshot { int engine=-1; std::array<float,lr608::slotParameterValueCount> values{}; bool isValid()const noexcept{return engine>=0;} };
-    struct MidiKeyLayer { SlotSoundSnapshot sound; int output=0,chokeTrigger=0,chokeTarget=0; };
+    struct MidiKeyLayer { SlotSoundSnapshot sound; int output=0,chokeTrigger=0,chokeTarget=0; bool hasFileMetadata=false; juce::String name; float rollDivision=0,rollShuffle=0,rollReduction=1.2f; };
     explicit LR608AudioProcessor (juce::File presetRoot = {});
     ~LR608AudioProcessor() override;
     void prepareToPlay (double, int) override;
@@ -79,6 +79,10 @@ public:
     void setSlotEngine(int,int);
     SlotSoundSnapshot copySlotSound(int);
     bool pasteSlotSound(int,const SlotSoundSnapshot&);
+    juce::String copySlotSoundToText(int,const juce::String&);
+    juce::Result pasteSlotSoundFromText(int,const juce::String&,juce::String&);
+    juce::Result resetSlotSoundToBaseline(int);
+    void capturePresetSoundBaseline();
     // UI-only one-shot audition: the audio thread starts exactly this Slot,
     // without broadcasting its MIDI note to the other layers on the same key.
     void requestSlotAudition(int slot) noexcept;
@@ -98,8 +102,8 @@ public:
     int findAssignableMidiNote(int,int,int) const;
     juce::String getSlotName(int) const;
     void setSlotName(int,const juce::String&);
-    juce::String copyMidiKeyToText(int,bool,int&);
-    juce::Result pasteMidiKeyFromText(int,const juce::String&,int&);
+    juce::String copyMidiKeyToText(int,bool,int&,bool includeFileMetadata=false);
+    juce::Result pasteMidiKeyFromText(int,const juce::String&,int&,bool fromFile=false);
     bool clearSlot(int);
     int clearMidiKey(int);
     int getSlotGridPosition(int)const;
@@ -148,6 +152,8 @@ private:
     std::uint64_t midiNavigationSerial=0;
     std::uint64_t voiceCounter=0;
     std::atomic<std::uint64_t> voiceStealCounter{0};
+    juce::CriticalSection baselineLock;
+    juce::ValueTree presetSoundBaseline { "PresetSoundBaseline" };
     void initialiseSlotArchitecture();
     void buildEngineDefaults();
     void storeSlotStates();

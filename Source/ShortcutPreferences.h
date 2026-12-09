@@ -64,7 +64,14 @@ inline const std::array definitions {
     Definition {"minimum", "Minimum value", {K::endKey, alt}},
     Definition {"first", "First parameter", {K::homeKey, ctrl}},
     Definition {"last", "Last parameter", {K::endKey, ctrl}},
-    Definition {"editShortcuts", "Edit Shortcuts", disabledChord}
+    Definition {"editShortcuts", "Edit Shortcuts", disabledChord},
+    Definition {"soundLayerFiles", "Sound and Layer Files", {'F', alt | shift}},
+    Definition {"saveSoundFile", "Save Sound to File", disabledChord},
+    Definition {"loadSoundFile", "Load Sound from File", disabledChord},
+    Definition {"saveLayerFile", "Save Layer to File", disabledChord},
+    Definition {"loadLayerFile", "Load Layer from File", disabledChord},
+    Definition {"resetSoundPreset", "Reset Sound to Loaded Preset", disabledChord},
+    Definition {"copyParameterValue", "Copy Parameter Value", disabledChord}
 };
 inline Chord fromKey (const K& key)
 {
@@ -211,6 +218,7 @@ public:
         Settings result;
         auto xml = juce::XmlDocument::parse (location);
         if (xml == nullptr || ! xml->hasTagName ("SHORTCUTS")) return result;
+        std::array<bool, definitions.size()> storedKeys {};
         for (auto* child = xml->getFirstChildElement(); child != nullptr; child = child->getNextElement())
         {
             if (child->hasTagName ("MIDI"))
@@ -232,7 +240,15 @@ public:
             const Chord chord {child->getIntAttribute ("code"), child->getIntAttribute ("mods")};
             if (! assignable (chord) || (chord == Chord {K::backspaceKey, 0} && row != indexOf("reset"))) return Settings {};
             result.values[static_cast<size_t> (row)] = chord;
+            storedKeys[static_cast<size_t> (row)] = true;
         }
+        // Preserve existing user bindings when an added command's new default
+        // collides with an earlier custom binding. Only the absent default is disabled.
+        for (size_t i = 0; i < result.values.size(); ++i)
+            if (!storedKeys[i] && result.values[i] != disabledChord)
+                for (size_t j = 0; j < result.values.size(); ++j)
+                    if (storedKeys[j] && result.values[i] == result.values[j])
+                    { result.values[i] = disabledChord; break; }
         // Validate the completed snapshot, so swapped keys load correctly.
         for (size_t i = 0; i < result.values.size(); ++i)
             for (size_t j = i + 1; j < result.values.size(); ++j)

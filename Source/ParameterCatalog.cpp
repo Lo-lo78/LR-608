@@ -12,6 +12,22 @@ juce::StringArray splitChoices (const char* encoded)
     return juce::StringArray::fromTokens (encoded, "|", "");
 }
 
+bool isLevelDescriptor (const generated::ParameterDescriptor& descriptor)
+{
+    const juce::String name (descriptor.name);
+
+    // Only unipolar level/volume controls benefit from a logarithmic feel.
+    // Bipolar depth controls and dB gain/volume parameters (which are already
+    // logarithmic in amplitude) keep their natural linear-in-dB travel.
+    if (descriptor.minimum < 0.0 || descriptor.maximum <= descriptor.minimum)
+        return false;
+
+    if (name.containsIgnoreCase ("depth"))
+        return false;
+
+    return name.contains ("Level") || name.contains ("Volume");
+}
+
 juce::String delayTimeToText (double plainValue)
 {
     const auto code = juce::jlimit (0, 1035, juce::roundToInt (plainValue));
@@ -94,6 +110,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
             static_cast<float> (descriptor.minimum),
             static_cast<float> (descriptor.maximum),
             static_cast<float> (descriptor.step));
+
+        // Logarithmic feel for amplitude levels: half travel reaches roughly
+        // 20% of the range, giving fine control in the useful low-level area.
+        if (isLevelDescriptor (descriptor))
+            range.setSkewForCentre (range.start + (range.end - range.start) * 0.2f);
+
         const auto legalDefault = static_cast<float> (juce::jlimit (
             descriptor.minimum, descriptor.maximum, descriptor.defaultValue));
         layout.add (std::make_unique<juce::AudioParameterFloat> (

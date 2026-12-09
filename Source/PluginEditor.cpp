@@ -63,8 +63,8 @@ float loadMouseZoom()
 {
     const auto file=gridSettingsFile().getSiblingFile("mouse-zoom.xml");
     if(auto xml=juce::XmlDocument::parse(file))
-        return juce::jlimit(0.5f,1.25f,float(xml->getDoubleAttribute("zoom",1.0)));
-    return 1.0f;
+        return juce::jlimit(0.5f,1.25f,float(xml->getDoubleAttribute("zoom",0.75)));
+    return 0.75f;
 }
 void saveMouseZoom(float zoom)
 {
@@ -430,14 +430,68 @@ constexpr const char* slotParameterNames[10] {
 // These are deliberately high-contrast: the visual skin must remain as readable as
 // the keyboard/screen-reader interface is usable.
 const auto background = juce::Colour::fromRGB (0x12, 0x15, 0x18);
-const auto panel = juce::Colour::fromRGB (0x20, 0x25, 0x2a);
-const auto panelEdge = juce::Colour::fromRGB (0x59, 0x61, 0x69);
+const auto panel = juce::Colour::fromRGB (0x1c, 0x21, 0x27);
+const auto panelEdge = juce::Colour::fromRGB (0x4a, 0x52, 0x5b);
 const auto foreground = juce::Colour::fromRGB (0xf2, 0xea, 0xd9);
-const auto mutedText = juce::Colour::fromRGB (0xb8, 0xbe, 0xc3);
-const auto orange = juce::Colour::fromRGB (0xe7, 0x79, 0x35);
-const auto red = juce::Colour::fromRGB (0xc9, 0x4e, 0x45);
-const auto cyan = juce::Colour::fromRGB (0x4f, 0xc3, 0xc8);
-const auto yellow = juce::Colour::fromRGB (0xe9, 0xb9, 0x49);
+const auto mutedText = juce::Colour::fromRGB (0xb0, 0xb7, 0xbe);
+const auto orange = juce::Colour::fromRGB (0xe0, 0x8a, 0x3c);
+const auto red = juce::Colour::fromRGB (0xc0, 0x5a, 0x52);
+const auto cyan = juce::Colour::fromRGB (0x4f, 0xaf, 0xb8);
+const auto yellow = juce::Colour::fromRGB (0xd3, 0xae, 0x55);
+const auto controlBackground = juce::Colour::fromRGB (0x2a, 0x31, 0x39);
+const auto controlBackgroundDark = juce::Colour::fromRGB (0x18, 0x1c, 0x21);
+class LR608LookAndFeel final : public juce::LookAndFeel_V4
+{
+public:
+    void drawButtonBackground (juce::Graphics& g, juce::Button& button,
+                               const juce::Colour& backgroundColour,
+                               bool shouldDrawButtonAsHighlighted,
+                               bool shouldDrawButtonAsDown) override
+    {
+        auto bounds = button.getLocalBounds().toFloat().reduced (0.5f);
+        auto base = backgroundColour;
+        if (shouldDrawButtonAsDown) base = base.brighter (0.12f);
+        else if (shouldDrawButtonAsHighlighted) base = base.brighter (0.07f);
+
+        g.setColour (base);
+        g.fillRoundedRectangle (bounds, 6.0f);
+        g.setColour (button.hasKeyboardFocus(false) ? cyan : base.brighter (button.getToggleState() ? 0.42f : 0.20f).withAlpha (0.75f));
+        g.drawRoundedRectangle (bounds, 6.0f, 1.0f);
+    }
+
+    void drawComboBox (juce::Graphics& g, int width, int height, bool,
+                       int buttonX, int buttonY, int buttonW, int buttonH,
+                       juce::ComboBox& box) override
+    {
+        auto bounds = juce::Rectangle<int> (0, 0, width, height).toFloat().reduced (0.5f);
+        g.setColour (box.findColour (juce::ComboBox::backgroundColourId));
+        g.fillRoundedRectangle (bounds, 5.0f);
+        g.setColour (box.findColour (box.hasKeyboardFocus(true) ? juce::ComboBox::focusedOutlineColourId : juce::ComboBox::outlineColourId));
+        g.drawRoundedRectangle (bounds, 5.0f, 1.0f);
+
+        const auto centreX = static_cast<float> (buttonX) + static_cast<float> (buttonW) * 0.5f;
+        const auto centreY = static_cast<float> (buttonY) + static_cast<float> (buttonH) * 0.5f;
+        juce::Path arrow;
+        arrow.addTriangle (centreX - 4.0f, centreY - 2.0f,
+                           centreX + 4.0f, centreY - 2.0f,
+                           centreX, centreY + 3.5f);
+        g.setColour (box.findColour (juce::ComboBox::arrowColourId));
+        g.fillPath (arrow);
+    }
+
+    juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override
+    {
+        return juce::Font (juce::FontOptions (juce::jmin (18.0f, static_cast<float> (buttonHeight) * 0.5f),
+                                              juce::Font::bold));
+    }
+
+    juce::Font getComboBoxFont (juce::ComboBox& box) override
+    {
+        return juce::Font (juce::FontOptions (juce::jlimit (16.0f, 21.0f,
+                                                            static_cast<float> (box.getHeight()) * 0.55f)));
+    }
+};
+
 const juce::Identifier presetBrowserDirectoryState{"presetBrowserDirectory"};
 const juce::Identifier presetBrowserSelectionState{"presetBrowserSelection"};
 const juce::Identifier presetBrowserRowState{"presetBrowserRow"};
@@ -757,7 +811,7 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
     : AudioProcessorEditor (&p), processor (p)
 {
     gridRowsPerColumn = loadGridRowsPreference();
-    visualLookAndFeel = std::make_unique<juce::LookAndFeel_V4>();
+    visualLookAndFeel = std::make_unique<LR608LookAndFeel>();
     visualLookAndFeel->setColour (juce::PopupMenu::backgroundColourId, juce::Colour::fromRGB (0x20, 0x25, 0x2a));
     visualLookAndFeel->setColour (juce::PopupMenu::textColourId, foreground);
     visualLookAndFeel->setColour (juce::PopupMenu::highlightedBackgroundColourId, orange);
@@ -770,23 +824,23 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
     designSurface.draw=[this](juce::Graphics& g){paintDesign(g);};
     designSurface.setWantsKeyboardFocus(false);
     designSurface.setMouseClickGrabsKeyboardFocus(false);
-    designSurface.setBounds(0,0,1180,820);
+    designSurface.setBounds(0,0,1180,764);
     addAndMakeVisible(designSurface);
     requestedUiZoom=loadMouseZoom();
     setResizable (true, true);
-    setResizeLimits (590, 410, 1888, 1312);
-    setSize (juce::roundToInt(1180*requestedUiZoom),juce::roundToInt(820*requestedUiZoom));
+    setResizeLimits (590, 382, 1888, 1223);
+    setSize (juce::roundToInt(1180*requestedUiZoom),juce::roundToInt(764*requestedUiZoom));
     setFocusContainerType (juce::Component::FocusContainerType::keyboardFocusContainer);
     setWantsKeyboardFocus (true);
     addKeyListener (this);
 
     title.setText ("LR-608", juce::dontSendNotification);
-    title.setFont (juce::FontOptions (30.0f, juce::Font::bold));
-    title.setJustificationType (juce::Justification::centred);
+    title.setFont (juce::FontOptions (27.0f, juce::Font::bold));
+    title.setJustificationType (juce::Justification::centredLeft);
     title.setAccessible (false);
     status.setAccessible (true);
     status.setTitle ("Status");
-    status.setJustificationType (juce::Justification::centred);
+    status.setJustificationType (juce::Justification::centredLeft);
 
     for (std::size_t index = 0; index < std::size (lr608::generated::pages); ++index)
         pageSelector.addItem (lr608::generated::pages[index].name, static_cast<int> (index + 1));
@@ -1041,7 +1095,7 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
                                                        &chokeTargetSelector, &rollDivisionSelector,&rollShuffleSelector,&rollReductionSelector,&outputSelector,
                                                        &parameterSelector, &slotGridSelector })
     {
-        box->setColour (juce::ComboBox::backgroundColourId, juce::Colour::fromRGB (0x2a, 0x30, 0x35));
+        box->setColour (juce::ComboBox::backgroundColourId, controlBackground);
         box->setColour (juce::ComboBox::textColourId, foreground);
         box->setColour (juce::ComboBox::outlineColourId, panelEdge);
         box->setColour (juce::ComboBox::arrowColourId, orange);
@@ -1052,7 +1106,7 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
                                                            &nextPreset, &loadPreset, &savePreset,
                                                            &help, &aboutButton, &editShortcuts })
     {
-        button->setColour (juce::TextButton::buttonColourId, juce::Colour::fromRGB (0x2a, 0x30, 0x35));
+        button->setColour (juce::TextButton::buttonColourId, controlBackground);
         button->setColour (juce::TextButton::buttonOnColourId, orange);
         button->setColour (juce::TextButton::textColourOffId, foreground);
         button->setColour (juce::TextButton::textColourOnId, background);
@@ -1072,14 +1126,24 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
         button->setWantsKeyboardFocus(false);
     }
 
-    parameterValue.setColour (juce::Slider::backgroundColourId, juce::Colour::fromRGB (0x2a, 0x30, 0x35));
+    for (auto* button : { &initialize, &clearSlots, &help, &aboutButton, &reset })
+    {
+        button->setMouseClickGrabsKeyboardFocus(false);
+        button->setVisible(true);
+    }
+    aboutButton.setButtonText("About");
+    reset.setButtonText("Reset parameter");
+
+    parameterValue.setColour (juce::Slider::backgroundColourId, controlBackground);
     parameterValue.setColour (juce::Slider::trackColourId, cyan.darker (0.18f));
     parameterValue.setColour (juce::Slider::thumbColourId, orange);
     parameterValue.setColour (juce::Slider::textBoxTextColourId, foreground);
-    parameterValue.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour::fromRGB (0x18, 0x1c, 0x20));
+    parameterValue.setColour (juce::Slider::textBoxBackgroundColourId, controlBackgroundDark);
     parameterValue.setColour (juce::Slider::textBoxOutlineColourId, panelEdge);
-    status.setColour (juce::Label::backgroundColourId, juce::Colour::fromRGB (0x18, 0x1c, 0x20));
-    status.setColour (juce::Label::textColourId, foreground);
+    status.setColour (juce::Label::backgroundColourId, controlBackgroundDark);
+    status.setColour (juce::Label::textColourId, mutedText);
+    status.setFont(juce::FontOptions(12.5f));
+    status.setText("Drag a knob | double-click resets | right-click for options",juce::dontSendNotification);
 
     presetFolderTree.setTitle("Preset folders");
     presetFolderTree.setColour(juce::TreeView::backgroundColourId,background);
@@ -1128,7 +1192,7 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
 
     for (auto* editor : std::array<juce::TextEditor*, 2> { &presetSaveName, &slotNameEditor })
     {
-        editor->setColour (juce::TextEditor::backgroundColourId, juce::Colour::fromRGB (0x18, 0x1c, 0x20));
+        editor->setColour (juce::TextEditor::backgroundColourId, controlBackgroundDark);
         editor->setColour (juce::TextEditor::textColourId, foreground);
         editor->setColour (juce::TextEditor::outlineColourId, panelEdge);
         editor->setColour (juce::TextEditor::focusedOutlineColourId, cyan);
@@ -1138,7 +1202,7 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
 
     for (auto* list : std::array<juce::ListBox*, 3> { &presetBrowser, &slotReportFilled, &slotReportEmpty })
     {
-        list->setColour (juce::ListBox::backgroundColourId, juce::Colour::fromRGB (0x18, 0x1c, 0x20));
+        list->setColour (juce::ListBox::backgroundColourId, controlBackgroundDark);
         list->setColour (juce::ListBox::outlineColourId, panelEdge);
     }
 
@@ -1148,7 +1212,7 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
              &presetOverwriteClose, &slotNameConfirm, &slotNameCancel, &slotReportClose,
              })
     {
-        button->setColour (juce::TextButton::buttonColourId, juce::Colour::fromRGB (0x2a, 0x30, 0x35));
+        button->setColour (juce::TextButton::buttonColourId, controlBackground);
         button->setColour (juce::TextButton::buttonOnColourId, orange);
         button->setColour (juce::TextButton::textColourOffId, foreground);
         button->setColour (juce::TextButton::textColourOnId, background);
@@ -1186,6 +1250,19 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
         button->setColour(juce::TextButton::textColourOnId, background);
         designSurface.addAndMakeVisible(*button);
     }
+    mouseSound.setColour(juce::TextButton::buttonOnColourId, orange);
+    mouseFx.setColour(juce::TextButton::buttonOnColourId, cyan);
+    mouseGlobal.setColour(juce::TextButton::buttonOnColourId, yellow);
+    for (auto* button : { &mouseAudition, &mousePresets, &mouseSave, &mouseFiles })
+        button->setColour(juce::TextButton::buttonColourId, cyan.darker(0.58f));
+    mouseRename.setColour(juce::TextButton::buttonColourId, controlBackground.brighter(0.08f));
+    mouseResetSound.setColour(juce::TextButton::buttonColourId, orange.darker(0.48f));
+    for (auto* button : { &zoom50, &zoom75, &zoom100, &zoom125 })
+        button->setColour(juce::TextButton::buttonOnColourId, cyan);
+    mousePresets.setButtonText("Browser");
+    mouseSave.setButtonText("Save preset");
+    mouseFiles.setButtonText("File...");
+    mouseResetSound.setButtonText("Reset All Parameters");
     mouseSound.onClick = [this] { if (globalOpen) closeGlobal(true); if (slotFxPage) toggleSlotParameterPage(); else requestShortcutFocus(parameterSelector); };
     mouseFx.onClick = [this] { if (globalOpen) closeGlobal(true); if (!slotFxPage) toggleSlotParameterPage(); else requestShortcutFocus(parameterSelector); };
     mouseGlobal.onClick = [this] { if (globalOpen) closeGlobal(true); else openGlobal(); };
@@ -1198,6 +1275,19 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
     mouseResetSound.onClick=[this]{resetSoundToBaseline();};
     zoom50.onClick=[this]{applyZoom(0.5f);};zoom75.onClick=[this]{applyZoom(0.75f);};
     zoom100.onClick=[this]{applyZoom(1.0f);};zoom125.onClick=[this]{applyZoom(1.25f);};
+    overlayShade.draw=[this](juce::Graphics& g)
+    {
+        g.fillAll(background);
+        auto bounds=overlayShade.getLocalBounds().toFloat();
+        g.setColour(panel);
+        g.fillRoundedRectangle(bounds.reduced(0.5f),9.0f);
+        g.setColour(panelEdge);
+        g.drawRoundedRectangle(bounds.reduced(0.5f),9.0f,1.0f);
+    };
+    overlayShade.setWantsKeyboardFocus(false);
+    overlayShade.setMouseClickGrabsKeyboardFocus(false);
+    designSurface.addChildComponent(overlayShade);
+    overlayShade.setVisible(false);
     resized();
 
     selectedSlot=juce::jlimit(0,lr608::slotCount-1,int(processor.parameters.state.getProperty("uiSelectedSlot",0)));
@@ -1244,132 +1334,153 @@ void LR608AudioProcessorEditor::paint (juce::Graphics& g)
 }
 void LR608AudioProcessorEditor::paintDesign (juce::Graphics& g)
 {
-    g.fillAll (background);
+    const auto designBounds = designSurface.getLocalBounds();
+    g.setGradientFill (juce::ColourGradient (juce::Colour::fromRGB (0x17, 0x1b, 0x20), 0.0f, 0.0f,
+                                             background, 0.0f, static_cast<float> (designSurface.getHeight()), false));
+    g.fillAll();
 
-    g.setColour (juce::Colour::fromRGB (0x31, 0x37, 0x3d));
-    g.fillRoundedRectangle (designSurface.getLocalBounds().toFloat().reduced (10.0f), 8.0f);
-    g.setColour (panelEdge);
-    g.drawRoundedRectangle (designSurface.getLocalBounds().toFloat().reduced (10.5f), 8.0f, 1.5f);
+    auto outer = designBounds.toFloat().reduced (8.0f);
+    g.setColour (juce::Colour::fromRGB (0x1a, 0x1f, 0x25));
+    g.fillRoundedRectangle (outer, 10.0f);
+    g.setColour (panelEdge.withAlpha (0.8f));
+    g.drawRoundedRectangle (outer, 10.0f, 1.2f);
 
-    // Four small identity bands suggest the mixed analogue/digital ancestry
-    // without copying the faceplate of any one vintage instrument.
-    const auto stripeY = 18.0f;
-    const auto stripeX = 28.0f;
-    const auto stripeWidth = (designSurface.getWidth() - 56.0f) / 4.0f;
+    // Four restrained identity bands: a visual nod to the analogue/digital
+    // heritage without copying any single vintage faceplate.
+    const auto stripeY = 15.0f;
+    const auto stripeX = 26.0f;
+    const auto stripeWidth = (designSurface.getWidth() - 52.0f) / 4.0f;
     for (int i = 0; i < 4; ++i)
     {
-        const juce::Colour colours[] { orange, foreground.darker (0.18f), red, cyan };
+        const juce::Colour colours[] { orange, foreground.darker (0.30f), red, cyan };
         g.setColour (colours[i]);
-        g.fillRect (stripeX + stripeWidth * i, stripeY, stripeWidth, 4.0f);
+        g.fillRect (stripeX + stripeWidth * i, stripeY, stripeWidth, 3.0f);
     }
 
     const auto overlayOpen = presetBrowserOpen || presetSaveOpen || presetDeleteConfirmationOpen
-                          || presetOverwriteConfirmationOpen || slotNameEditorOpen || slotReportOpen;
+                          || presetOverwriteConfirmationOpen || slotNameEditorOpen || slotReportOpen
+                          || aboutOpen;
     if (overlayOpen)
     {
         g.setColour (panel);
-        g.fillRoundedRectangle (designSurface.getLocalBounds().toFloat().reduced (26.0f), 7.0f);
+        g.fillRoundedRectangle (designBounds.toFloat().reduced (26.0f), 9.0f);
         g.setColour (panelEdge);
-        g.drawRoundedRectangle (designSurface.getLocalBounds().toFloat().reduced (26.5f), 7.0f, 1.0f);
+        g.drawRoundedRectangle (designBounds.toFloat().reduced (26.5f), 9.0f, 1.0f);
         return;
     }
 
+    // The product title already fills the header slot; a second "DRUM MACHINE"
+    // caption used to overlap it once the version suffix grew to v5.1.
+
     if (! globalOpen)
     {
-        auto slotPanel = slotSelector.getBounds().getUnion (rollReductionSelector.getBounds()).getUnion(outputSelector.getBounds()).expanded (10, 27);
-        slotPanel.setTop (slotSelector.getY() - 23);
-        slotPanel.setBottom (rollReductionSelector.getBottom() + 10);
+        auto slotPanel = slotSelector.getBounds()
+                            .getUnion (rollReductionSelector.getBounds())
+                            .getUnion (outputSelector.getBounds())
+                            .getUnion (mouseRename.getBounds())
+                            .expanded (10, 10);
+        slotPanel.setTop (slotSelector.getY() - 24);
+        slotPanel.setBottom (mouseRename.getBottom() + 10);
         g.setColour (panel);
-        g.fillRoundedRectangle (slotPanel.toFloat(), 6.0f);
-        g.setColour (panelEdge);
-        g.drawRoundedRectangle (slotPanel.toFloat(), 6.0f, 1.0f);
+        g.fillRoundedRectangle (slotPanel.toFloat(), 7.0f);
+        g.setColour (panelEdge.withAlpha (0.9f));
+        g.drawRoundedRectangle (slotPanel.toFloat(), 7.0f, 1.0f);
 
-        const char* headings[] { "SLOT / ENGINE / LAYER", "MIDI NOTE / CHOKE", "ROLL PER SLOT", "OUTPUT" };
+        const char* headings[] { "SLOT / ENGINE / LAYER", "MIDI NOTE / CHOKE", "ROLL PER SLOT", "OUTPUT / ACTIONS" };
         const juce::Component* columns[] { &slotSelector, &noteSelector, &rollDivisionSelector, &outputSelector };
-        g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
-        g.setColour (mutedText);
+        g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+        g.setColour (orange.withAlpha (0.9f));
         for (int i = 0; i < 4; ++i)
-            g.drawText (headings[i], columns[i]->getX() + 5, columns[i]->getY() - 21,
-                        columns[i]->getWidth() - 10, 18, juce::Justification::centredLeft, true);
+            g.drawText (headings[i], columns[i]->getX() + 4, columns[i]->getY() - 22,
+                        columns[i]->getWidth() - 8, 17, juce::Justification::centredLeft, true);
     }
 
-    auto parameterPanel = parameterSelector.getBounds().getUnion (parameterValue.getBounds()).expanded (10, 28);
-    parameterPanel = parameterSelector.getBounds().getUnion(parameterValue.getBounds()).expanded(4, 2);
-    g.setColour (panel);
-    g.fillRoundedRectangle (parameterPanel.toFloat(), 6.0f);
-    g.setColour (panelEdge);
-    g.drawRoundedRectangle (parameterPanel.toFloat(), 6.0f, 1.0f);
-    g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
-    g.setColour (mutedText);
-
-
-    g.setFont (juce::FontOptions (12.5f));
-    g.setColour (mutedText);
-    const auto guide = globalOpen
-        ? juce::String ("Choose a global parameter, then drag the control or use the keyboard.  Enter confirms - Escape cancels")
-        : juce::String ("Slot grid: four vertical columns. Engine parameters: ") + (keyboardTheme ? "Keyboard" : "Standard");
-    g.drawText (guide, 34, title.getBottom() - 2, designSurface.getWidth() - 68, 22,
-                juce::Justification::centred, true);
-
-    if (! globalOpen)
+    if (knobGrid != nullptr && knobGrid->isVisible())
     {
-        g.setFont (juce::FontOptions (12.0f));
-        g.setColour (mutedText);
-        juce::StringArray hints;
-        for (const auto& entry : std::array<std::pair<const char*, const char*>, 4>{{{"slotGrid", "Slot area"}, {"grid", "Parameters"}, {"browser", "Presets"}, {"help", "Help"}}})
-            if (auto hint = shortcutSettings.hint(entry.first); hint.isNotEmpty()) hints.add(hint + " " + entry.second);
-        g.drawText (hints.joinIntoString(" | "), 34, status.getY() - 24, designSurface.getWidth() - 68, 22,
-                    juce::Justification::centred, true);
+        auto gridPanel = knobGrid->getBounds().expanded (6).toFloat();
+        g.setColour (juce::Colour::fromRGB (0x18, 0x1c, 0x22));
+        g.fillRoundedRectangle (gridPanel, 9.0f);
+        g.setColour (panelEdge.withAlpha (0.5f));
+        g.drawRoundedRectangle (gridPanel, 9.0f, 1.0f);
+
+        const auto infoRight = globalOpen ? designSurface.getWidth() - 30 : mouseActions.getX() - 12;
+        auto infoRow = juce::Rectangle<int>(mouseGlobal.getRight() + 14, mouseGlobal.getY(),
+            juce::jmax(0, infoRight - mouseGlobal.getRight() - 14), mouseGlobal.getHeight());
+        g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+        g.setColour(globalOpen ? yellow : (slotFxPage ? cyan : orange));
+        const auto page = pageSelector.getSelectedItemIndex();
+        const auto section = globalOpen ? juce::String("GLOBAL") : (slotFxPage ? juce::String("FX") :
+            (juce::isPositiveAndBelow(page, static_cast<int>(std::size(lr608::generated::pages)))
+                ? juce::String(lr608::generated::pages[page].name).toUpperCase() : juce::String("SOUND")));
+        g.drawText(section + "  |  " + juce::String(static_cast<int>(visibleCatalogIndices.size())) + " parameters",
+                   infoRow, juce::Justification::centredLeft, true);
+
     }
 }
 
 void LR608AudioProcessorEditor::resized()
 {
-    const auto scale=juce::jlimit(0.5f,1.6f,juce::jmin(getWidth()/1180.0f,getHeight()/820.0f));
-    const auto x=(getWidth()-1180*scale)*0.5f,y=(getHeight()-820*scale)*0.5f;
+    const auto scale=juce::jlimit(0.5f,1.6f,juce::jmin(getWidth()/1180.0f,getHeight()/764.0f));
+    const auto x=(getWidth()-1180*scale)*0.5f,y=(getHeight()-764*scale)*0.5f;
     designSurface.setTransform(juce::AffineTransform(scale,0,x,0,scale,y));
     refreshZoomButtons(scale);
-    auto area = designSurface.getLocalBounds().reduced(30);
-    title.setBounds(area.removeFromTop(36));
-    area.removeFromTop(25);
-    auto toolbar = area.removeFromTop(32);
-    const auto buttonWidth = toolbar.getWidth()/10;
-    for (auto* button : { &mouseSound, &mouseFx, &mouseGlobal, &mouseAudition,
-                         &mouseRename, &mousePresets, &mouseSave, &mouseActions, &mouseFiles, &mouseResetSound })
-        button->setBounds(toolbar.removeFromLeft(buttonWidth).reduced(2, 1));
-    area.removeFromTop(23);
+    auto area = designSurface.getLocalBounds().reduced(22);
+    area.removeFromTop(4);
+    auto header = area.removeFromTop(44);
+    title.setBounds(header.removeFromLeft(210));
+    header.removeFromLeft(8);
+    initialize.setBounds(header.removeFromLeft(124).reduced(0,5));
+    header.removeFromLeft(8);
+    clearSlots.setBounds(header.removeFromLeft(132).reduced(0,5));
+    aboutButton.setBounds(header.removeFromRight(84).reduced(0,5));header.removeFromRight(8);
+    help.setBounds(header.removeFromRight(76).reduced(0,5));header.removeFromRight(8);
+    mouseSave.setBounds(header.removeFromRight(104).reduced(0,5));header.removeFromRight(8);
+    mousePresets.setBounds(header.removeFromRight(100).reduced(0,5));
+    auto zoomRow=header.withSizeKeepingCentre(236,30);
+    for(auto* button : {&zoom50,&zoom75,&zoom100,&zoom125})
+    {button->setBounds(zoomRow.removeFromLeft(56));zoomRow.removeFromLeft(4);}
     if (!globalOpen)
     {
-        auto slotBar = area.removeFromTop(100);
-        const int columnWidth = slotBar.getWidth()/4;
+        area.removeFromTop(20);
+        auto slotBar = area.removeFromTop(122);
+        const int columnWidth=slotBar.getWidth()/4;
         auto col1=slotBar.removeFromLeft(columnWidth),col2=slotBar.removeFromLeft(columnWidth),col3=slotBar.removeFromLeft(columnWidth),col4=slotBar;
         const auto setThree=[](juce::Rectangle<int> bounds,juce::ComboBox& a,juce::ComboBox& b,juce::ComboBox& c)
-        { a.setBounds(bounds.removeFromTop(30).reduced(2,0)); bounds.removeFromTop(4); b.setBounds(bounds.removeFromTop(30).reduced(2,0)); bounds.removeFromTop(4); c.setBounds(bounds.removeFromTop(30).reduced(2,0)); };
+        {a.setBounds(bounds.removeFromTop(38));bounds.removeFromTop(4);b.setBounds(bounds.removeFromTop(38));bounds.removeFromTop(4);c.setBounds(bounds.removeFromTop(38));};
         setThree(col1,slotSelector,engineSelector,layerSelector);
         setThree(col2,noteSelector,chokeTriggerSelector,chokeTargetSelector);
         setThree(col3,rollDivisionSelector,rollShuffleSelector,rollReductionSelector);
-        outputSelector.setBounds(col4.removeFromTop(30).reduced(2,0));
-        area.removeFromTop(12);
+        outputSelector.setBounds(col4.removeFromTop(38));col4.removeFromTop(4);
+        mouseAudition.setBounds(col4.removeFromTop(38));col4.removeFromTop(4);
+        mouseRename.setBounds(col4.removeFromTop(38));
+        area.removeFromTop(10);
+        auto slotFocusRow=area.removeFromTop(32);
+        slotGridSelector.setBounds(slotFocusRow.removeFromLeft(slotFocusRow.getWidth()*3/4));
+        slotFocusRow.removeFromLeft(8);slotValue.setBounds(slotFocusRow);
     }
-    status.setBounds(area.removeFromBottom(30));
-    area.removeFromBottom(25);
-    auto footer = area.removeFromBottom(32);
-    editShortcuts.setBounds(footer.removeFromLeft(200));
-    auto zoomRow=footer.removeFromRight(240);
-    for(auto* button:{&zoom50,&zoom75,&zoom100,&zoom125})button->setBounds(zoomRow.removeFromLeft(60).reduced(2,1));
-    auto slotFocusRow = area.removeFromBottom(30);
-    slotGridSelector.setBounds(slotFocusRow.removeFromLeft(slotFocusRow.getWidth()*2/3));
-    slotFocusRow.removeFromLeft(8);
-    slotValue.setBounds(slotFocusRow);
+    area.removeFromTop(8);
+    auto modeRow=area.removeFromTop(38);
+    for(auto* button : {&mouseSound,&mouseFx,&mouseGlobal})
+    {button->setBounds(modeRow.removeFromLeft(96).reduced(0,3));modeRow.removeFromLeft(6);}
+    mouseResetSound.setBounds(modeRow.removeFromRight(230).reduced(0,3));modeRow.removeFromRight(6);
+    mouseFiles.setBounds(modeRow.removeFromRight(104).reduced(0,3));modeRow.removeFromRight(6);
+    mouseActions.setBounds(modeRow.removeFromRight(94).reduced(0,3));
+    area.removeFromTop(8);
+    auto footer=area.removeFromBottom(26);
+    if (!globalOpen) {editShortcuts.setBounds(footer.removeFromRight(160));footer.removeFromRight(8);}
+    status.setBounds(footer);
     area.removeFromBottom(6);
-    auto parameterRow = area.removeFromBottom(64);
-    parameterSelector.setBounds(parameterRow.removeFromLeft(parameterRow.getWidth()/2).reduced(2,10));
-    parameterValue.setBounds(parameterRow.reduced(2,0));
-    area.removeFromBottom(12);
-    if (knobGrid != nullptr) knobGrid->setBounds(area);
+    auto keyboardStrip=area.removeFromBottom(46);
+    parameterSelector.setBounds(keyboardStrip.removeFromLeft(keyboardStrip.getWidth()*43/100).reduced(0,4));
+    keyboardStrip.removeFromLeft(8);
+    reset.setBounds(keyboardStrip.removeFromRight(132).reduced(0,4));keyboardStrip.removeFromRight(8);
+    parameterValue.setBounds(keyboardStrip.reduced(0,2));
+    area.removeFromBottom(8);
+    if(knobGrid!=nullptr)knobGrid->setBounds(area);
 
+    overlayShade.setBounds(designSurface.getLocalBounds().reduced(18));
     shortcutEditor.setBounds(designSurface.getLocalBounds().reduced(16));
-    auto overlay=designSurface.getLocalBounds().reduced(36);presetBrowserPath.setBounds(overlay.removeFromTop(38));overlay.removeFromTop(10);auto browserButtons=overlay.removeFromBottom(36);presetBrowserBack.setBounds(browserButtons.removeFromLeft(130));presetBrowserClose.setBounds(browserButtons.removeFromRight(130));overlay.removeFromBottom(10);presetFolderTree.setBounds(overlay.removeFromLeft(300));overlay.removeFromLeft(10);presetBrowser.setBounds(overlay);
+    auto overlay=designSurface.getLocalBounds().reduced(36);auto browserTop=overlay.removeFromTop(38);presetBrowserBack.setBounds(browserTop.removeFromLeft(160));browserTop.removeFromLeft(8);presetBrowserClose.setBounds(browserTop.removeFromRight(130));browserTop.removeFromRight(8);presetBrowserPath.setBounds(browserTop);overlay.removeFromTop(10);presetFolderTree.setBounds(overlay.removeFromLeft(330));overlay.removeFromLeft(10);presetBrowser.setBounds(overlay);
     auto deleteArea=designSurface.getLocalBounds().withSizeKeepingCentre(560,190);presetDeleteLabel.setBounds(deleteArea.removeFromTop(76));deleteArea.removeFromTop(18);auto deleteButtons=deleteArea.removeFromTop(38);presetDeleteYes.setBounds(deleteButtons.removeFromLeft(180));presetDeleteNo.setBounds(deleteButtons.removeFromRight(180));
     auto saveArea=designSurface.getLocalBounds().withSizeKeepingCentre(520,190);presetSaveLabel.setBounds(saveArea.removeFromTop(36));saveArea.removeFromTop(8);presetSaveName.setBounds(saveArea.removeFromTop(38));saveArea.removeFromTop(20);auto saveButtons=saveArea.removeFromTop(36);presetSaveConfirm.setBounds(saveButtons.removeFromLeft(150));presetSaveCancel.setBounds(saveButtons.removeFromRight(150));
     auto overwriteArea=designSurface.getLocalBounds().withSizeKeepingCentre(560,190);presetOverwriteLabel.setBounds(overwriteArea.removeFromTop(76));overwriteArea.removeFromTop(18);auto overwriteButtons=overwriteArea.removeFromTop(38);presetOverwriteYes.setBounds(overwriteButtons.removeFromLeft(140));overwriteButtons.removeFromLeft(20);presetOverwriteClose.setBounds(overwriteButtons.removeFromRight(140));overwriteButtons.removeFromRight(20);presetOverwriteNo.setBounds(overwriteButtons);
@@ -1382,7 +1493,7 @@ void LR608AudioProcessorEditor::applyZoom(float zoom)
 {
     requestedUiZoom=juce::jlimit(0.5f,1.25f,zoom);
     saveMouseZoom(requestedUiZoom);
-    setSize(juce::roundToInt(1180*requestedUiZoom),juce::roundToInt(820*requestedUiZoom));
+    setSize(juce::roundToInt(1180*requestedUiZoom),juce::roundToInt(764*requestedUiZoom));
 }
 void LR608AudioProcessorEditor::refreshZoomButtons(float scale)
 {
@@ -2136,8 +2247,12 @@ void LR608AudioProcessorEditor::refreshMouseMode()
     mouseGlobal.setToggleState(globalOpen, juce::dontSendNotification);
     for (auto* button : { &mouseAudition, &mouseRename, &mousePresets, &mouseSave, &mouseActions, &mouseFiles, &mouseResetSound })
         button->setVisible(button->isEnabled() && !globalOpen);
+    for (auto* button : { &initialize, &clearSlots, &help, &aboutButton })
+        button->setVisible(button->isEnabled() && !globalOpen);
+    // Reset stays visible even for an empty page (disabled), but not in an overlay.
+    reset.setVisible(knobGrid != nullptr && knobGrid->isVisible());
     resized();
-    repaint();
+    designSurface.repaint();
 }
 
 int LR608AudioProcessorEditor::selectedSlotMidiNote() const
@@ -2745,7 +2860,7 @@ void LR608AudioProcessorEditor::activateSlotReportEntry(bool filled,int row)
 
 void LR608AudioProcessorEditor::timerCallback()
 {
-    if (knobGrid != nullptr && knobGrid->isVisible()) knobGrid->refreshValues();
+    if (knobGrid != nullptr && knobGrid->isShowing()) knobGrid->refreshValues();
     // Keep the canonical selected label current even when the mouse owns the
     // temporary editor, without changing focus or generating a speech event.
     if (isShowing() && !mouseInteractionActive()) updateParameterLabel();
@@ -2828,6 +2943,14 @@ juce::String LR608AudioProcessorEditor::currentFocusValueAnnouncement() const
 
 void LR608AudioProcessorEditor::setMainControlsEnabled(bool enabled)
 {
+    // Put the backdrop above the dashboard once; nested dialogs already
+    // bring their own controls to the front, so do not cover those again.
+    if (!enabled && !overlayShade.isVisible())
+    {
+        overlayShade.setVisible(true);
+        overlayShade.toFront(false);
+    }
+    else if (enabled) overlayShade.setVisible(false);
     if (knobGrid != nullptr) { knobGrid->setEnabled(enabled); knobGrid->setVisible(enabled); }
     for (auto* button : { &mouseSound, &mouseFx, &mouseGlobal, &mouseAudition,
                          &mouseRename, &mousePresets, &mouseSave, &mouseActions, &mouseFiles, &mouseResetSound, &zoom50, &zoom75, &zoom100, &zoom125 })
@@ -2836,6 +2959,9 @@ void LR608AudioProcessorEditor::setMainControlsEnabled(bool enabled)
         button->setVisible(enabled && (!globalOpen || button == &mouseSound || button == &mouseFx || button == &mouseGlobal || button == &zoom50 || button == &zoom75 || button == &zoom100 || button == &zoom125));
     }
     for(auto*control:std::array<juce::Component*,24>{&slotGridSelector,&slotValue,&slotSelector,&engineSelector,&layerSelector,&noteSelector,&chokeTriggerSelector,&chokeTargetSelector,&rollDivisionSelector,&rollShuffleSelector,&rollReductionSelector,&outputSelector,&parameterSelector,&parameterValue,&reset,&initialize,&clearSlots,&previousPreset,&nextPreset,&loadPreset,&savePreset,&help,&aboutButton,&editShortcuts})control->setEnabled(enabled);
+    for (auto* button : { &initialize, &clearSlots, &help, &aboutButton })
+        button->setVisible(enabled && !globalOpen);
+    reset.setVisible(enabled);
     if(enabled && visibleCatalogIndices.empty()){parameterValue.setEnabled(false);reset.setEnabled(false);}
     syncMidiShortcutMode();
 }

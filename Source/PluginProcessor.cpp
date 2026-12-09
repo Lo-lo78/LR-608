@@ -1248,11 +1248,15 @@ void LR608AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         juce::MidiBuffer incomingMidi;
         incomingMidi.swapWith(midi);
         auto iterator=incomingMidi.findNextSamplePosition(0);
+        bool timingClockActive=anySlotRollPending();
+        const bool anyDelayEnabled=std::any_of(slotDelayEnabled.begin(),slotDelayEnabled.end(),[](bool enabled){return enabled;});
         for(int sample=0;sample<buffer.getNumSamples();++sample)
         {
             auto emitMidi=[&](lr608::GeneratedDrumMidi event){const auto channel=juce::jlimit(1,16,event.channel+1);midi.addEvent(event.noteOn?juce::MidiMessage::noteOn(channel,event.note,juce::uint8(event.velocity)):juce::MidiMessage::noteOff(channel,event.note),sample);};
+            bool receivedMidi=false;
             while(iterator!=incomingMidi.cend()&&(*iterator).samplePosition==sample)
             {
+                receivedMidi=true;
                 const auto message=(*iterator).getMessage();const auto*bytes=message.getRawData();
                 if(midiCommandRouter.process(lr608::midiCommands::decode(bytes,message.getRawDataSize())))
                 { ++iterator; continue; }
@@ -1273,10 +1277,21 @@ void LR608AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                 if(!consumed)midi.addEvent(message,sample);
                 ++iterator;
             }
-            for(int slot=0;slot<lr608::slotCount;++slot)
-                if((*slotTimingEngines)[std::size_t(slot)].needsSampleClock())
-                    (*slotTimingEngines)[std::size_t(slot)].tick(
-                        [&,slot](lr608::DrumTrigger hit){triggerSingle(slot,hit);},emitMidi);
+            // Audition starts a voice directly, not a held MIDI note. Avoid
+            // scanning 128 schedulers for every sample of an ordinary one-shot.
+            // MIDI events may arm a clock at any offset; a tick may retire it.
+            if(receivedMidi)timingClockActive=anySlotRollPending();
+            if(timingClockActive)
+            {
+                timingClockActive=false;
+                for(int slot=0;slot<lr608::slotCount;++slot)
+                {
+                    auto& engine=(*slotTimingEngines)[std::size_t(slot)];
+                    if(!engine.needsSampleClock())continue;
+                    engine.tick([&,slot](lr608::DrumTrigger hit){triggerSingle(slot,hit);},emitMidi);
+                    timingClockActive|=engine.needsSampleClock();
+                }
+            }
             if(sample==0)
             {
                 // A UI audition is not a MIDI input event: only the selected
@@ -1301,8 +1316,9 @@ void LR608AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                 slotsToProcess[std::size_t(slotsToProcessCount++)]=slot;
             };
             // Existing delay tails keep running after their source voices end.
-            for(int slot=0;slot<lr608::slotCount;++slot)
-                if(slotDelays[std::size_t(slot)].isActive())touchSlot(slot);
+            if(anyDelayEnabled)
+                for(int slot=0;slot<lr608::slotCount;++slot)
+                    if(slotDelays[std::size_t(slot)].isActive())touchSlot(slot);
 
             for(int active=0;active<activeVoiceCount;)
             {
@@ -1334,7 +1350,7 @@ void LR608AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             }
             if(!anySlotProcessing)
             {
-                if(activeVoiceCount==0&&!anySlotRollPending())
+                if(activeVoiceCount==0&&!timingClockActive)
                 {
                     if(!outputIdleLatched){outputStage.reset();outputIdleLatched=true;}
                 }

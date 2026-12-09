@@ -116,3 +116,7 @@ Click a knob or a visual Slot control to select the same parameter in the origin
 ### TEST40.2 — Sound and layer files
 
 Alt+Shift+F opens Sound and Layer Files (customizable). Save/load individual sounds or all layers of the selected MIDI note, reset the selected sound to its original kit, copy a parameter value and change UI zoom. See `TEST40_2_SOUND_LAYER_FILES.md` for details and verification status.
+
+### TEST40.4 — v5.5 ergonomics and audition CPU
+
+Restores the contributed v5.5 visual hierarchy on the official accessible editor: header controls, four slot columns, Output/Audition/Rename, section switches, grouped knob board, and fine-value strip. The existing accessible focus order and shortcuts are retained. The renderer avoids per-sample timing scans when all schedulers are idle, including direct single-slot Audition, and skips inactive delay scanning when no send is enabled. See `TEST40_4_ERGONOMICS_AUDITION.md` for regression results and REAPER verification steps.

@@ -107,6 +107,7 @@ private:
         std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override { return createIgnoredAccessibilityHandler(*this); }
     };
     DesignSurface designSurface;
+    DesignSurface overlayShade; // visual-only opaque modal backdrop
     void paintDesign(juce::Graphics&);
     float requestedUiZoom=1.0f;
     juce::TextButton zoom50{"50%"},zoom75{"75%"},zoom100{"100%"},zoom125{"125%"};

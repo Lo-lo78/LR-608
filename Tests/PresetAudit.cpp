@@ -81,24 +81,44 @@ int main (int argc, char** argv)
         test.reset();filesRoot.deleteRecursively();
     }
 
-    // TEST40.6: a sibling library can be browsed and loaded without changing
-    // the default save directory or enumerating the entire drive for presets.
+    // TEST40.6.1: isolate the external-browser lifecycle from the legacy
+    // engine-bank audit. Restoring a complete patch rebuilds the legacy bank
+    // caches, so the main processor must retain its untouched startup state.
     {
-        const auto external=root.getSiblingFile("lr608-external-audit-"+juce::Uuid().toString());
-        const auto fixture=root.getChildFile("Factory").getChildFile("001 - Init.LR608");
+        const auto workspace=root.getSiblingFile("lr608-external-audit-"+juce::Uuid().toString());
+        const auto library=workspace.getChildFile("Library");
+        const auto external=workspace.getChildFile("External");
+        auto browser=std::make_unique<LR608AudioProcessor>(library);
+        auto& manager=browser->presetManager;
+        const auto fixture=library.getChildFile("Factory").getChildFile("001 - Init.LR608");
         const auto copy=external.getChildFile("External.LR608");
-        if(external.createDirectory().failed()||!fixture.copyFileTo(copy))return EXIT_FAILURE;
-        external.getChildFile("Not-a-preset.LR608").replaceWithText("invalid");
-        const auto entries=processor.presetManager.listDirectory(external);
-        const auto before=processor.presetManager.capturePatchSnapshot();
-        const bool ok=entries.size()==1 && entries.front().file==copy
-            && !processor.presetManager.isInsideLibrary(copy)
-            && processor.presetManager.previewPreset(copy).wasOk()
-            && processor.presetManager.commitPresetPreview(copy).wasOk()
-            && processor.parameters.state.getProperty("currentPresetRelativePath").toString()==copy.getFullPathName();
-        processor.presetManager.restorePatchSnapshot(before);
-        external.deleteRecursively();
-        if(!ok){std::cerr<<"TEST40.6: external preset browser regression\n";return EXIT_FAILURE;}
+        bool ok=external.createDirectory().wasOk() && fixture.copyFileTo(copy)
+            && external.getChildFile("Not-a-preset.LR608").replaceWithText("invalid");
+        if(ok)
+        {
+            const auto entries=manager.listDirectory(external);
+            ok=entries.size()==1 && entries.front().file==copy
+                && !manager.isInsideLibrary(copy) && manager.allPresetFiles().size()==14;
+        }
+        if(ok)
+        {
+            browser->loadSlotToProxy(0);
+            auto* level=browser->parameters.getParameter("slider011");
+            level->setValueNotifyingHost(level->convertTo0to1(7.0f));
+            const auto before=manager.capturePatchSnapshot();
+            const auto originalPath=browser->parameters.state.getProperty("currentPresetRelativePath").toString();
+            ok=before.isValid() && manager.previewPreset(copy).wasOk();
+            manager.restorePatchSnapshot(before);
+            ok=ok && std::abs(browser->parameters.getRawParameterValue("slider011")->load()-7.0f)<0.02f
+                && browser->parameters.state.getProperty("currentPresetRelativePath").toString()==originalPath;
+            // Commit is a separate operation, not a cancelled preview.
+            ok=ok && manager.previewPreset(copy).wasOk() && manager.commitPresetPreview(copy).wasOk()
+                && browser->parameters.state.getProperty("currentPresetRelativePath").toString()==copy.getFullPathName()
+                && manager.getLibraryRoot()==library && manager.allPresetFiles().size()==14;
+        }
+        browser.reset();
+        workspace.deleteRecursively();
+        if(!ok){std::cerr<<"TEST40.6.1: external preset browser regression\n";return EXIT_FAILURE;}
     }
 
     const auto factoryEntries=processor.presetManager.listDirectory(root.getChildFile("Factory"));

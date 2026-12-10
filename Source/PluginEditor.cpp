@@ -1017,7 +1017,7 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
 
 
     const auto aboutText = juce::String("LR-608\nVersion: ") + lr608Version
-        + "\nTest build: TEST40.6 - Accessible menus and preset navigation"
+        + "\nTest build: TEST40.6.1 - Accessible menus and preset navigation"
         + "\nRelease date: " + lr608ReleaseDate
         + "\nProject: " + lr608ProjectUrl
         + "\nContact: " + lr608ContactEmail

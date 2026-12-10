@@ -20,6 +20,7 @@ public:
 class CommandList final : public juce::ListBox
 {
 public:
+    using juce::ListBox::ListBox;
     std::function<bool (const juce::KeyPress&)> onKey;
     bool keyPressed (const juce::KeyPress& key) override
     {

@@ -81,6 +81,26 @@ int main (int argc, char** argv)
         test.reset();filesRoot.deleteRecursively();
     }
 
+    // TEST40.6: a sibling library can be browsed and loaded without changing
+    // the default save directory or enumerating the entire drive for presets.
+    {
+        const auto external=root.getSiblingFile("lr608-external-audit-"+juce::Uuid().toString());
+        const auto fixture=root.getChildFile("Factory").getChildFile("001 - Init.LR608");
+        const auto copy=external.getChildFile("External.LR608");
+        if(external.createDirectory().failed()||!fixture.copyFileTo(copy))return EXIT_FAILURE;
+        external.getChildFile("Not-a-preset.LR608").replaceWithText("invalid");
+        const auto entries=processor.presetManager.listDirectory(external);
+        const auto before=processor.presetManager.capturePatchSnapshot();
+        const bool ok=entries.size()==1 && entries.front().file==copy
+            && !processor.presetManager.isInsideLibrary(copy)
+            && processor.presetManager.previewPreset(copy).wasOk()
+            && processor.presetManager.commitPresetPreview(copy).wasOk()
+            && processor.parameters.state.getProperty("currentPresetRelativePath").toString()==copy.getFullPathName();
+        processor.presetManager.restorePatchSnapshot(before);
+        external.deleteRecursively();
+        if(!ok){std::cerr<<"TEST40.6: external preset browser regression\n";return EXIT_FAILURE;}
+    }
+
     const auto factoryEntries=processor.presetManager.listDirectory(root.getChildFile("Factory"));
     if(factoryEntries.empty()||factoryEntries.front().isDirectory||factoryEntries.front().name!="Init")
     {std::cerr<<"Init is not the first Factory browser preset\n";return EXIT_FAILURE;}

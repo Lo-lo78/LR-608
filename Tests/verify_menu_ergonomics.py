@@ -7,9 +7,9 @@ header=(root/'Source/PluginEditor.h').read_text(encoding='utf-8')
 prefs=(root/'Source/ShortcutPreferences.h').read_text(encoding='utf-8')
 panel=(root/'Source/ShortcutEditorPanel.h').read_text(encoding='utf-8')
 def section(a,b): return editor.split(a,1)[1].split(b,1)[0]
-filemenu=section('void LR608AudioProcessorEditor::showFileMenu()', 'void LR608AudioProcessorEditor::chooseSoundLayerFile(')
-actions=section('void LR608AudioProcessorEditor::showMouseActions()', 'void LR608AudioProcessorEditor::selectParameter()')
-help_menu=section('void LR608AudioProcessorEditor::showHelpLanguageMenu()', 'void LR608AudioProcessorEditor::openHelp(')
+filemenu=section('void LR608AudioProcessorEditor::showFileMenu(bool keyboard)', 'void LR608AudioProcessorEditor::chooseSoundLayerFile(')
+actions=section('void LR608AudioProcessorEditor::showMouseActions(bool keyboard)', 'void LR608AudioProcessorEditor::selectParameter()')
+help_menu=section('void LR608AudioProcessorEditor::showHelpLanguageMenu(bool keyboard)', 'void LR608AudioProcessorEditor::openHelp(')
 for title in ['Edit Shortcuts','Save Shortcuts','Load Shortcuts','Disable Shortcuts','Enable Shortcuts','Clear All Shortcuts','Reset All Shortcuts']:
     assert title in filemenu and title in panel, title
     assert (title in actions) == (title=='Edit Shortcuts'), title

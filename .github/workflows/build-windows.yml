@@ -37,6 +37,10 @@ jobs:
         shell: powershell
         run: python Tests/verify_menu_ergonomics.py
 
+      - name: Verify accessible menus, browser and Tab
+        shell: powershell
+        run: python Tests/verify_accessible_menus_browser.py
+
       - name: Build and test
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File Tools/build-windows.ps1

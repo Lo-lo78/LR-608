@@ -38,7 +38,7 @@ restore=section(editor,'void LR608AudioProcessorEditor::restoreMouseGridFocus()'
 assert 'peer->isFocused()' in restore and '!knobGrid->isParentOf(focused)' in restore
 assert 'slotNameReturnFocus' in editor and 'slotNameReturnFocus' in header
 assert 'menu.addSubMenu("Edit MIDI Note / Layers", layers, !globalOpen)' in editor
-assert 'if(is("actionsMenu")){showMouseActions();return true;}' in editor
+assert 'if(is("actionsMenu")){showMouseActions(true);return true;}' in editor
 assert 'safe->copyMidiKey(false,note)' in editor and 'safe->pasteMidiKey(note)' in editor
 assert 'safe->clearCurrentMidiLayer(note)' in editor and 'safe->clearMidiKey(note)' in editor
 assert 'explicitNote<0 && !requireMidiKeyboardMode()' in editor

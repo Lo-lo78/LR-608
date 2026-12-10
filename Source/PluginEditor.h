@@ -11,6 +11,7 @@
 #include "ParameterKeyboardTheme.h"
 #include "EngineThemePreferences.h"
 #include "ShortcutEditorPanel.h"
+#include "AccessibleCommandMenu.h"
 
 
 class LR608AboutTextEditor final : public juce::TextEditor
@@ -121,7 +122,10 @@ private:
     juce::TextButton mouseFiles{"Sound / Layer"}, mouseResetSound{"Reset Sound"};
     std::unique_ptr<juce::FileChooser> soundFileChooser;
     bool soundFileDialogOpen=false;
-    void showFileMenu();
+    void showFileMenu(bool keyboard = false);
+    lr608::ui::AccessibleCommandMenu accessibleMenu;
+    void showCommandMenu(const juce::String&,juce::PopupMenu&,juce::Component*,bool,std::function<void(int)>,int initialRow=0);
+    void showAccessibleConfirmation(const juce::String&,const juce::String&,const juce::String&,std::function<void(int)>);
     bool applyShortcutSettings(const lr608::shortcuts::Settings&);
     void chooseShortcutFile(bool saving, const lr608::shortcuts::Settings&, bool fromEditor);
     void changeShortcutState(int action);
@@ -150,7 +154,7 @@ private:
     void restoreMouseGridFocus();
     bool mouseInteractionActive() const;
     void refreshMouseMode();
-    void showMouseActions();
+    void showMouseActions(bool keyboard = false);
     juce::Label title;
     juce::Label status;
     juce::ComboBox pageSelector;
@@ -193,7 +197,7 @@ private:
     bool aboutOpen = false;
     juce::Component::SafePointer<juce::Component> aboutReturnFocus;
     juce::Label presetBrowserPath;
-    juce::ListBox presetBrowser { "Preset browser", this };
+    lr608::shortcuts::CommandList presetBrowser { "Preset browser", this };
     juce::TextButton presetBrowserBack { "Back" };
     juce::TextButton presetBrowserClose { "Close" };
     juce::Label presetDeleteLabel;
@@ -228,6 +232,7 @@ private:
     juce::File presetBrowserDirectory;
     juce::File presetBrowserPreviewFile;
     lr608::PresetManager::PatchSnapshot presetBrowserOriginalPatch;
+    bool presetBrowserAtRoots=false;
     bool presetBrowserOpen=false,presetBrowserHasPreview=false,suppressPresetBrowserAnnouncement=false;
     bool presetDeleteConfirmationOpen=false,presetDeleteChoiceYes=false;
     bool presetSaveOpen=false,presetOverwriteConfirmationOpen=false,presetSaveFromBrowser=false;
@@ -249,7 +254,7 @@ private:
     unsigned focusAnnouncementSerial = 0;
     void announceGridEntry();
     juce::Component& mainFocusFallback();
-    juce::Component::SafePointer<juce::Component> presetSaveReturnFocus, shortcutReturnFocus, slotNameReturnFocus;
+    juce::Component::SafePointer<juce::Component> presetSaveReturnFocus, shortcutReturnFocus, slotNameReturnFocus, slotReportReturnFocus;
     int presetDeleteRow=0;
     int stepWidthIndex = 0;
     int selectedSlot = 0;
@@ -336,7 +341,7 @@ private:
     void handleSlotReportShortcut();
     void refreshSlotReport();
     void openSlotReport();
-    void closeSlotReport();
+    void closeSlotReport(bool selectedEntry=false);
     void activateSlotReportEntry(bool filled,int row);
     void announceSlotReportEntry(bool filled,int row);
     void setMainControlsEnabled(bool);
@@ -360,7 +365,7 @@ private:
     void showPresetOverwriteConfirmation(const juce::File&);
     void dismissPresetOverwriteConfirmation();
     void confirmPresetOverwrite();
-    void showHelpLanguageMenu();
+    void showHelpLanguageMenu(bool keyboard = false);
     void openHelp(const juce::String&);
     void openAbout();
     void closeAbout();

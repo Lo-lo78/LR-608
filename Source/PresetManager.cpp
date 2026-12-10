@@ -59,7 +59,7 @@ bool PresetManager::naturalFileLess(const juce::File&a,const juce::File&b){retur
 bool PresetManager::isInsideLibrary(const juce::File&file)const{return file==root||file.isAChildOf(root);}
 std::vector<PresetManager::BrowserEntry> PresetManager::listDirectory(const juce::File&directory)const
 {
-    std::vector<BrowserEntry> out;if(!isInsideLibrary(directory)||!directory.isDirectory())return out;
+    std::vector<BrowserEntry> out;if(!directory.isDirectory())return out;
     auto dirs=directory.findChildFiles(juce::File::findDirectories|juce::File::ignoreHiddenFiles,false,"*",juce::File::FollowSymlinks::no);std::sort(dirs.begin(),dirs.end(),naturalFileLess);for(const auto&d:dirs)out.push_back({d,d.getFileName(),true});
     auto files=directory.findChildFiles(juce::File::findFiles|juce::File::ignoreHiddenFiles,false,presetWildcard,juce::File::FollowSymlinks::no);std::sort(files.begin(),files.end(),naturalFileLess);for(const auto&f:files)if(isValidPresetFile(f))out.push_back({f,nameWithoutExtension(f),false});return out;
 }
@@ -67,7 +67,7 @@ std::vector<juce::File> PresetManager::allPresetFiles()const
 {
     std::vector<juce::File> out;if(!root.isDirectory())return out;for(const auto&f:root.findChildFiles(juce::File::findFiles|juce::File::ignoreHiddenFiles,true,presetWildcard,juce::File::FollowSymlinks::no))if(isValidPresetFile(f))out.push_back(f);const auto factory=root.getChildFile("Factory");std::sort(out.begin(),out.end(),[this,factory](const auto&a,const auto&b){const auto af=a.isAChildOf(factory),bf=b.isAChildOf(factory);if(af!=bf)return af;return a.getRelativePathFrom(root).compareNatural(b.getRelativePathFrom(root),false)<0;});return out;
 }
-bool PresetManager::isValidPresetFile(const juce::File&file)const{if(!file.existsAsFile()||!file.hasFileExtension("LR608")||!isInsideLibrary(file))return false;ParsedPreset parsed;return parseTextPreset(file.loadFileAsString(),parsed);}
+bool PresetManager::isValidPresetFile(const juce::File&file)const{if(!file.existsAsFile()||!file.hasFileExtension("LR608"))return false;ParsedPreset parsed;return parseTextPreset(file.loadFileAsString(),parsed);}
 
 juce::Result PresetManager::savePreset(const juce::String&requested,const juce::File&directory,juce::File&saved,bool overwrite)
 {
@@ -123,7 +123,7 @@ juce::String PresetManager::serialiseLegacyPreset(const juce::String&name,const 
 juce::String PresetManager::serialiseCompletePreset(const juce::String&name,const juce::ValueTree&tree){auto xml=tree.createXml();if(!xml)return {};const auto raw=xml->toString();return juce::String(presetHeader)+"\n\n[STATE] Preset Name: "+name+"\n[STATE] Saved At: "+juce::Time::getCurrentTime().formatted("%Y-%m-%d %H:%M:%S")+"\n[STATE] Complete State: "+juce::Base64::toBase64(raw.toRawUTF8(),std::size_t(raw.getNumBytesAsUTF8()))+"\n";}
 juce::String PresetManager::nameWithoutExtension(const juce::File&file){auto name=file.getFileNameWithoutExtension().trim();if(name.length()>6&&name.substring(0,3).containsOnly("0123456789")&&name.substring(3,6)==" - ")name=name.substring(6).trim();return name;}
 void PresetManager::applyValues(const std::vector<float>&values){if(values.size()!=std::size(generated::parameters))return;for(std::size_t i=0;i<values.size();++i)if(auto*p=state.getParameter(generated::parameters[i].id)){p->beginChangeGesture();p->setValueNotifyingHost(p->convertTo0to1(values[i]));p->endChangeGesture();}}
-void PresetManager::rememberCurrentPreset(const juce::File&file){state.state.setProperty(currentPresetProperty,file.getRelativePathFrom(root),nullptr);}
-juce::File PresetManager::recalledCurrentPreset()const{const auto relative=state.state.getProperty(currentPresetProperty).toString();return relative.isEmpty()?juce::File():root.getChildFile(relative);}
+void PresetManager::rememberCurrentPreset(const juce::File&file){state.state.setProperty(currentPresetProperty,(isInsideLibrary(file)?file.getRelativePathFrom(root):file.getFullPathName()),nullptr);}
+juce::File PresetManager::recalledCurrentPreset()const{const auto relative=state.state.getProperty(currentPresetProperty).toString();return relative.isEmpty()?juce::File():(juce::File::isAbsolutePath(relative)?juce::File(relative):root.getChildFile(relative));}
 int PresetManager::getEmbeddedFactoryPresetCount(){return int(parseReaperLibrary(embeddedRplText()).size());}
 }

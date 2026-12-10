@@ -81,7 +81,7 @@ int main (int argc, char** argv)
         test.reset();filesRoot.deleteRecursively();
     }
 
-    // TEST40.6.1: isolate the external-browser lifecycle from the legacy
+    // TEST40.7: isolate the preset lifecycle and library boundary from the legacy
     // engine-bank audit. Restoring a complete patch rebuilds the legacy bank
     // caches, so the main processor must retain its untouched startup state.
     {
@@ -97,7 +97,9 @@ int main (int argc, char** argv)
         if(ok)
         {
             const auto entries=manager.listDirectory(external);
-            ok=entries.size()==1 && entries.front().file==copy
+            const auto factoryEntries=manager.listDirectory(library.getChildFile("Factory"));
+            ok=entries.empty() && manager.listDirectory(workspace).empty()
+                && !factoryEntries.empty() && factoryEntries.front().name=="Init"
                 && !manager.isInsideLibrary(copy) && manager.allPresetFiles().size()==14;
         }
         if(ok)
@@ -118,7 +120,7 @@ int main (int argc, char** argv)
         }
         browser.reset();
         workspace.deleteRecursively();
-        if(!ok){std::cerr<<"TEST40.6.1: external preset browser regression\n";return EXIT_FAILURE;}
+        if(!ok){std::cerr<<"TEST40.7: preset library boundary / direct preview regression\n";return EXIT_FAILURE;}
     }
 
     const auto factoryEntries=processor.presetManager.listDirectory(root.getChildFile("Factory"));

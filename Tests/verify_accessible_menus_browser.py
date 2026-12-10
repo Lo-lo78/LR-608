@@ -21,10 +21,19 @@ assert 'choices.addItem(2,"Cancel")' in e and '},1);' in section('void LR608Audi
 assert 'juce::AlertWindow::showOkCancelBox' not in e
 assert 'presetBrowser.onKey=' in e and 'code==juce::KeyPress::backspaceKey||code==juce::KeyPress::leftKey' in e
 assert 'code==juce::KeyPress::deleteKey){showPresetDeleteConfirmation()' in e
-assert 'juce::File::findFileSystemRoots(roots)' in e
-assert 'if(parent==previous||parent==juce::File())presetBrowserAtRoots=true' in e
+assert 'juce::File::findFileSystemRoots(roots)' not in e and 'presetBrowserAtRoots' not in e
+parent=section('void LR608AudioProcessorEditor::goToParentPresetFolder()', 'void LR608AudioProcessorEditor::showPresetDeleteConfirmation()')
+assert 'if(presetBrowserDirectory==root)return;' in parent
+assert 'if(!processor.presetManager.isInsideLibrary(parent))return;' in parent
+opening=section('void LR608AudioProcessorEditor::openPresetBrowser()', 'void LR608AudioProcessorEditor::closePresetBrowser(')
+assert 'candidate.isDirectory()&&processor.presetManager.isInsideLibrary(candidate)' in opening
+assert 'else if(remembered!="<drives>")' in opening
+assert 'presetBrowserBack.setEnabled(presetBrowserDirectory!=root)' in e
+assert 'entry.isDirectory?"Folder ":""' in e and 'entry.isDirectory?"Category ":""' not in e
+assert 'g.drawText(getNameForRow(row)' in e
+assert 'nameWithoutExtension(f)' in p
 assert 'presetBrowserEntries[size_t(row)].file==previous' in e
-assert 'if(!directory.isDirectory())return out;' in p
+assert 'if(!isInsideLibrary(directory)||!directory.isDirectory())return out;' in p
 assert 'if(!file.existsAsFile()||!file.hasFileExtension("LR608"))' in p
 assert 'Factory presets cannot be deleted' in p
 assert 'The preset must remain inside the LR-608 folder' in p
@@ -35,4 +44,4 @@ tab=section('const auto shift=key.getModifiers().isShiftDown();\n    if(code==ju
 assert 'requestShortcutFocus(parameterValue)' not in tab and 'requestShortcutFocus(slotValue)' not in tab
 assert 'focusSlotColumn(selectedSlotColumn)' in tab and 'requestShortcutFocus(parameterSelector)' in tab
 assert 'showCommandMenu("Parameter"' in e
-print('PASS TEST40.6: keyboard menu routing, native row names, safe confirmations, external browser and two-grid Tab')
+print('PASS TEST40.7: accessible menus, safe confirmations, bounded browser, Folder labels and two-grid Tab')

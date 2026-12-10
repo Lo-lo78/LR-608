@@ -232,7 +232,6 @@ private:
     juce::File presetBrowserDirectory;
     juce::File presetBrowserPreviewFile;
     lr608::PresetManager::PatchSnapshot presetBrowserOriginalPatch;
-    bool presetBrowserAtRoots=false;
     bool presetBrowserOpen=false,presetBrowserHasPreview=false,suppressPresetBrowserAnnouncement=false;
     bool presetDeleteConfirmationOpen=false,presetDeleteChoiceYes=false;
     bool presetSaveOpen=false,presetOverwriteConfirmationOpen=false,presetSaveFromBrowser=false;

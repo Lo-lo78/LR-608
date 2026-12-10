@@ -59,7 +59,7 @@ bool PresetManager::naturalFileLess(const juce::File&a,const juce::File&b){retur
 bool PresetManager::isInsideLibrary(const juce::File&file)const{return file==root||file.isAChildOf(root);}
 std::vector<PresetManager::BrowserEntry> PresetManager::listDirectory(const juce::File&directory)const
 {
-    std::vector<BrowserEntry> out;if(!directory.isDirectory())return out;
+    std::vector<BrowserEntry> out;if(!isInsideLibrary(directory)||!directory.isDirectory())return out;
     auto dirs=directory.findChildFiles(juce::File::findDirectories|juce::File::ignoreHiddenFiles,false,"*",juce::File::FollowSymlinks::no);std::sort(dirs.begin(),dirs.end(),naturalFileLess);for(const auto&d:dirs)out.push_back({d,d.getFileName(),true});
     auto files=directory.findChildFiles(juce::File::findFiles|juce::File::ignoreHiddenFiles,false,presetWildcard,juce::File::FollowSymlinks::no);std::sort(files.begin(),files.end(),naturalFileLess);for(const auto&f:files)if(isValidPresetFile(f))out.push_back({f,nameWithoutExtension(f),false});return out;
 }

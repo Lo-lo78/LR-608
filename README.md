@@ -1,10 +1,40 @@
-# LR-608 0.99.36 — accessible drum synthesizer (Windows VST3)
+# LR-608 1.0.0 — accessible drum synthesizer (Windows VST3)
 
-**Release:** 30 November 2026  
+**Release:** 10 December 2026  
 **Source:** https://github.com/Lo-lo78/LR-608  
 **Licence:** AGPL-3.0-or-later (see source-file headers).
 
-LR-608 is a synthesised drum instrument designed for keyboard and screen-reader use. It does not depend on a drum sample library. The native JUCE/VST3 implementation is derived from the LR-608 REAPER JSFX and includes **90 playable synthesis engines**, plus **Off - No sound** as a separate engine-selector choice.
+LR-608 is a synthesised drum instrument designed for mouse, keyboard and screen-reader use. It does not depend on a drum sample library. The native JUCE/VST3 implementation is derived from the LR-608 REAPER JSFX and includes **90 playable synthesis engines**, plus **Off - No sound** as a separate engine-selector choice.
+
+## Start here: accessible menus and two-grid workspace
+
+**The commands have not disappeared.** The 1.0 main window is more compact: Tab and Shift+Tab alternate only the Slot grid (`Alt+D`) and the parameter grid (`Alt+L`). In Global (`Alt+G`) there is only one parameter grid. Value and numeric editing are no longer Tab stops: use Enter or `Alt+V` for Value (Enter returns to the grid), and `Alt+E` for numeric editing in Alt+L. `Alt+F` switches Sound/FX. The visual dashboard and accessible grids use the same parameters.
+
+### File — Alt+Shift+F
+
+- Save Sound to File / Load Sound from File (`.LR608Sound`).
+- Save Layer to File / Load Layer from File (`.LR608Layer`, layers of the selected MIDI note).
+- Edit Shortcuts; Save Shortcuts; Load Shortcuts; Disable/Enable Shortcuts; Clear All Shortcuts; Reset All Shortcuts.
+- Zoom (50%, 75%, 100%, 125%; default 75%, last setting remembered).
+
+Alt+Shift+F is a protected recovery route. Disable preserves assignments; Clear removes assignments; Reset restores defaults. Shortcut-management commands are also available within Edit Shortcuts, with OK/Cancel for changes.
+
+### Actions — Alt+Shift+A
+
+- Previous preset / Next preset; Initialize; Clear All Slots.
+- Reset Sound to Loaded Preset; Copy Parameter Value.
+- Edit MIDI Note / Layers: copy, cut, paste or delete layers using the current Slot's MIDI note.
+- Slot report; MIDI keyboard editing; Edit Shortcuts.
+
+### Help — Alt+H
+
+Choose one of eight guide languages or About. `Alt+A` still opens About directly. `Shift+F10` in Alt+L opens the parameter context menu.
+
+Use Up/Down in accessible menus; Right or Enter opens a submenu, Left or Backspace returns, Enter executes a command, and Esc closes the menu and restores focus. Home/End reach the boundaries; type a name prefix to search; NVDA+Up Arrow reads the current item. Mouse users retain the visual menus.
+
+`Alt+B` opens the preset browser. Backspace/Left moves up one folder, stopping at LR-608. Right/Enter opens folders; Enter loads a preset. Folders are prefixed with Folder and preset names omit the extension. Delete asks for confirmation before removing user presets; factory presets are protected. Esc cancels preview. `Alt+S` saves a complete kit; `Alt+T` auditions the current slot.
+
+See the [complete guides](Documentation/LR608Help.html) in English, Italian, Spanish, Portuguese, French, Russian, Chinese and Japanese. Thanks to the contributor of the visual layout and mouse workflow and to everyone who tested LR-608.
 
 ## Instruments and architecture
 
@@ -30,21 +60,25 @@ Each Slot has **Sound** parameters for its current synthesis engine and **FX** p
 
 **Global output stage (introduced in TEST34):** `Alt+G` includes `Output Warmth (%)`, an optional harmonic body enhancement that processes each stereo output pair separately. 0% is identical to the historical output, while 25-35% is a cautious starting point for listening comparisons. This adds low-order harmonics generated from the bass; it is not a low-shelf EQ, and it does not remove the existing output dynamics.
 
-## What is new in 0.99.36 — Keyboard theme and customizable shortcuts
+## Keyboard theme and customizable shortcuts
 
 - Ctrl+Alt+K in the engine parameter grid or its Value control switches Standard / Keyboard. Sound and FX are remembered independently for every playable engine; Global has its own preference (181 independent theme preferences in total). Settings are shared by Slots using the same engine, not by kit or project. Alt+D remains Standard.
 - Keyboard: 36 direct keys (1–0, Q–P, A–L, Z–M); Up/Down adjusts value, Left/Right changes Step, Page Up/Down adjusts more widely, Home/End sets maximum/minimum, Alt+Up/Down changes block; Backspace resets the parameter. Unused positions and boundaries are silent. Entering Keyboard announces “Keyboard”.
-- The main Tab cycle alternates only the Slot grid and engine parameter grid; Enter/Alt+V opens Value and Alt+E opens numeric editing. Reset and other action buttons are hidden while their commands remain active. Keyboard is announced on entering an active grid; repeating a direct key reads the current parameter/value. The single Edit Shortcuts list has 52 independent keyboard/MIDI assignments; its own shortcut is initially unassigned. Enter learns keyboard or MIDI; Shift+Enter learns MIDI only; Delete clears keyboard; Shift+Delete clears MIDI; Alt+S searches either. MIDI Mode, Consume MIDI, conflict detection, individual keyboard reset, global reset, OK and Cancel are available. Commands are active with the editor open, outside other dialogs. Direct Keyboard keys, native editing and dialog navigation remain fixed.
+- The main Tab cycle alternates only the Slot grid and engine parameter grid; Enter/Alt+V opens Value and Alt+E opens numeric editing. Actions are available from the menus and direct shortcuts without adding Tab stops. Keyboard is announced on entering an active grid; repeating a direct key reads the current parameter/value. The single Edit Shortcuts list has 52 independent keyboard/MIDI assignments; its own shortcut is initially unassigned. Enter learns keyboard or MIDI; Shift+Enter learns MIDI only; Delete clears keyboard; Shift+Delete clears MIDI; Alt+S searches either. MIDI Mode, Consume MIDI, conflict detection, individual keyboard reset, global reset, OK and Cancel are available. Commands are active with the editor open, outside other dialogs. Direct Keyboard keys, native editing and dialog navigation remain fixed.
 - Preferences are stored under `%APPDATA%\Lo-lo78\LR-608` in `keyboard-themes.xml` and `shortcuts.xml`. The table below describes the defaults.
 
 - The Slot grid exposes the current shortcut in its accessible description rather than a separate delayed announcement. Reassigned or disabled shortcuts update the hint.
 
 ## Keyboard access
 
-The interface is designed to work without a mouse:
+The interface can be operated entirely without a mouse. The table lists default assignments:
 
 | Shortcut | Action |
 | --- | --- |
+| `Alt+Shift+F` | File (protected shortcut recovery route) |
+| `Alt+Shift+A` | Actions |
+| `Shift+F10` in Alt+L | Parameter context menu |
+| `Tab` / `Shift+Tab` | Alternate the two main grids |
 | `Ctrl+Alt+K` | Toggle Standard / Keyboard in Sound, FX or Global |
 | `Alt+D` | Four-column Slot grid: Slot/Engine/Layer; MIDI Note/Choke; per-Slot Roll; Output |
 | `Alt+L` or `Tab` | Parameter grid |
@@ -64,7 +98,7 @@ The interface is designed to work without a mouse:
 | `Alt+G` | Global controls (including Output Warmth and Transient Designer) |
 | `Alt+R` | Slot totals; press R again while Alt is held for a grouped report |
 | `Alt+T` | Audition only the current Slot Engine at velocity 115 (no screen-reader announcement) |
-| `Alt+H` | Choose one of eight Help languages |
+| `Alt+H` | Choose one of eight Help languages or About |
 | `Alt+A` | Accessible About dialog |
 | `Ctrl+A` / `Ctrl+C` (inside About text) | Select all / Copy selected text to the clipboard |
 
@@ -84,17 +118,17 @@ Factory kit data are embedded in the project and the instrument creates its read
 
 The project uses CMake, JUCE 8.0.15, C++20, and the Windows build script in `Tools/build-windows.ps1`. GitHub Actions uses `.github/workflows/build-windows.yml`; it is recommended for reproducible release builds. The search helper has standalone C++ tests. Run GitHub Actions for the Windows VST3 and its tests before publishing the release. Confirm focus announcements with NVDA in REAPER on the compiled build.
 
-The generated catalogues under `Documentation/` and existing tests under `Tests/` are development references, not evidence of a completed test run for this documentation update.
+The generated catalogues under `Documentation/` and tests under `Tests/` are development references. Run the Windows build and CTest before publishing a binary.
 
-### Alt+D: Two accessible keyboard grids (introduced in TEST35.5)
+### Alt+D: Slot grid navigation
 
 Alt+D is a 4-column vertical grid (Slot/Engine/Layer; MIDI Note/Choke Trigger/Choke Target; per-slot Roll Division/Shuffle/Second Hit Velocity Reduction; Output). Navigate with the plain arrows, Page, Home/End; Ctrl+Home/End jumps to the first/last cell. Alt+arrows, Alt+Page, Alt+Home/End change the selected value; Up means increase, Down means decrease. Enter opens the dedicated non-numeric Alt+D Value control; Enter returns to Alt+D, while Esc is passed through to REAPER to close the FX window. Layer > Add Layer is confirmed by Enter inside Value. Typing letters or digits performs progressive incremental search in both Alt+D and Alt+L, with Shift reversing direction. The original Alt+L parameter grid and numeric editor remain unchanged.
 
-### Alt+D: Single accessible focus and Escape (introduced in TEST35.6)
+### Alt+D: Single accessible focus and Escape
 
 Alt+D now exposes **one focused ComboBox**, exactly as Alt+L does. This is a ten-item virtual parameter list over the four visual columns, not ten separate accessible ComboBoxes. The column selectors remain visible for mouse users but are excluded from accessibility focus and keyboard tab stops. The focus remains on the same Alt+D ComboBox when changing cells, avoiding the repeated NVDA control-role sound. Each selection is the parameter name plus its live value. Enter/Alt+V opens the non-numeric Value control; Enter returns. Plain Escape is no longer consumed by either Alt+D or Alt+L, or by either Value view; REAPER handles its FX window. Dialogs such as Save and Preset Browser still cancel their modal operation on Escape.
 
-## Previous release: 0.99.34 (16 November 2026)
+## Earlier development milestones
 
 - Global Output Warmth adds adjustable low-order harmonic body for each of the 32 stereo output pairs.
 - Global Transient Designer adds Attack, Sustain, Speed and Low/Full focus controls.
@@ -113,9 +147,9 @@ Like LSampler-24, Ctrl+Shift+A creates/activates or deactivates the selected par
 
 Click a knob or a visual Slot control to select the same parameter in the original accessible grid. Keyboard parameter navigation highlights the matching knob; the dashboard scrolls only on selection, not on host automation. The knob context menu also exposes the existing automation-envelope command. Actions > Edit MIDI Note / Layers offers copy, cut, paste and delete using the selected Slot's MIDI note (no physical MIDI keyboard required); the same menu is reachable with Alt+Shift+A. The original shortcut map and MIDI editing workflow remain unchanged. See `TEST40_3_MOUSE_KEYBOARD.md` for testing instructions and limitations.
 
-### TEST40.2 — Sound and layer files
+### Sound and layer files
 
-Alt+Shift+F opens Sound and Layer Files (customizable). Save/load individual sounds or all layers of the selected MIDI note, reset the selected sound to its original kit, copy a parameter value and change UI zoom. See `TEST40_2_SOUND_LAYER_FILES.md` for details and verification status.
+Alt+Shift+F opens File for saving/loading individual sounds or all layers of the selected MIDI note and changing UI zoom. Alt+Shift+A opens Actions for resetting the selected sound to its original kit and copying a parameter value. See `TEST40_2_SOUND_LAYER_FILES.md` for details and verification status.
 
 ### TEST40.4 — v5.5 ergonomics and audition CPU
 

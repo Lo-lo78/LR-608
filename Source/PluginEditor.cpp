@@ -14,8 +14,8 @@
 namespace
 {
 
-constexpr auto lr608Version = "0.99.36";
-constexpr auto lr608ReleaseDate = "30 November 2026";
+constexpr auto lr608Version = "1.0.0";
+constexpr auto lr608ReleaseDate = "10 December 2026";
 constexpr auto lr608ProjectUrl = "https://github.com/Lo-lo78/LR-608";
 constexpr auto lr608ContactEmail = "vmanolo301@gmail.com";
 
@@ -1017,27 +1017,26 @@ LR608AudioProcessorEditor::LR608AudioProcessorEditor (LR608AudioProcessor& p)
 
 
     const auto aboutText = juce::String("LR-608\nVersion: ") + lr608Version
-        + "\nTest build: TEST40.7 - Preset browser folder boundary"
         + "\nRelease date: " + lr608ReleaseDate
         + "\nProject: " + lr608ProjectUrl
         + "\nContact: " + lr608ContactEmail
-        + "\nIn 0.99.34: 128 independent per-Slot Rolls (Division, Shuffle and Second Hit Velocity Reduction), "
-          "moved from Global to the four-column Alt+D Slot grid. Alt+D and Alt+L offer incremental "
-          "keyboard search with reverse Shift search. Alt+D uses one accessible ComboBox like Alt+L, "
-          "avoiding repeated screen-reader focus changes. Escape in either main grid or Value is passed to REAPER. "
-          "Global Output Warmth adds harmonic body, and the Transient Designer adds Attack, Sustain, Speed and Focus. "
-          "Existing Slot routing, layers, presets and Alt+T audition are retained. "
-          "Ctrl+Shift+A toggles the real REAPER envelope ACTIVE state for the selected automatable parameter, "
-          "with NVDA Auto indicators. Slot, Layer and Output are navigation/internal controls. "
-          "In 0.99.36: Ctrl+Alt+K toggles Standard / Keyboard for each engine Sound or FX grid and Global. "
-          "Each of the 90 playable engines remembers Sound and FX independently, plus Global (181 preferences). "
-          "Keyboard uses 36 direct keys per block and is announced when entering a Keyboard grid. "
-          "File (Alt+Shift+F), Actions (Alt+Shift+A) and Help (Alt+H) have accessible keyboard menus; Edit Shortcuts is in File and Actions. Tab alternates only the Slot and parameter grids. Enter or Alt+V opens Value; Alt+E opens numeric editing. The preset browser supports Backspace to parent folders within LR-608. Folders are labelled Folder; preset names have no extension. "
-          "The single accessible list offers 52 independent Keyboard and MIDI assignments, including disabling, conflict detection, search and reset. "
-          "Keyboard is spoken on entering the parameter grid; pressing its direct key again reads the current value. "
-          "Reset and other action buttons are hidden, but their shortcut commands remain available. "
-          "Preferences are stored locally, not in kits. "
-          "The Slot grid retains Standard navigation. Its accessible description follows the current shortcut without a delayed announcement. Help lists default shortcuts.";
+        + "\nFirst stable VST3 release, developed from the original LR-608 REAPER JSFX. "
+          "90 playable synthesis engines, 128 independent Slots, up to 8 layers per MIDI note, 128 voices and 32 stereo output pairs. "
+          "A unified mouse and keyboard interface combines the contributed visual dashboard with the original screen-reader workflow. "
+          "The compact main Tab cycle has only two grids: Slot (Alt+D) and parameters (Alt+L). "
+          "File (Alt+Shift+F), Actions (Alt+Shift+A) and Help (Alt+H) provide accessible menus; commands remain available without extra Tab stops. "
+          "Enter or Alt+V opens Value; Enter returns to the grid. Alt+E opens numeric editing in Alt+L. Alt+F switches Sound/FX; Alt+G opens Global. "
+          "File includes Sound and Layer files, Edit Shortcuts, Save/Load, Disable/Enable, Clear and Reset All Shortcuts, and Zoom. "
+          "Actions includes Edit Shortcuts, kit and layer operations, reset of the selected sound to the loaded preset, and Copy Parameter Value. "
+          "Alt+Shift+F remains available for shortcut recovery. 52 commands offer independent keyboard/MIDI assignments. "
+          "Ctrl+Alt+K toggles Standard / Keyboard for each engine Sound or FX grid and Global (181 theme preferences). Keyboard offers 36 direct keys per block. "
+          "Ctrl+Shift+A toggles the selected automatable parameter's REAPER envelope ACTIVE state; NVDA announces Auto when active. "
+          "Slot, Layer and Output are internal controls. Sound/FX automation uses the existing selected-Slot host proxy parameters. "
+          "Level and Volume controls use a nonlinear response where applicable and remain automatable. "
+          "Alt+B opens the preset browser; Backspace returns to the parent up to LR-608. Folder names are labelled Folder; preset names omit extensions. "
+          "Alt+S saves a kit. Alt+T auditions the selected Slot. Global includes Output Warmth and Transient Designer; Roll controls are per Slot. "
+          "The default visual zoom is 75%, with the user's last setting remembered. Alt+H offers guides in eight languages and About. "
+          "Preferences are stored locally, not in kits. Thanks to the contributor of the visual layout and mouse workflow, and to everyone who tested LR-608.";
     aboutInfo.setTitle("About LR-608");
     aboutInfo.setMultiLine(true, true);
     aboutInfo.setReturnKeyStartsNewLine(false);
